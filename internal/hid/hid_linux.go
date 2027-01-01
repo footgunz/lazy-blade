@@ -152,7 +152,7 @@ func (c *Controller) QueryStatus() (DeviceStatus, error) {
 	if err != nil {
 		return DeviceStatus{}, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	st := DeviceStatus{DevicePath: path}
 
@@ -182,7 +182,7 @@ func (c *Controller) IsBacklightAwake() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	resp, err := sendAndRead(f, ReportGetBrightness(c.nextTx()))
 	if err != nil {
@@ -199,7 +199,7 @@ func (c *Controller) SetBrightness(level uint8) (uint8, error) {
 	if err != nil {
 		return 0, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	resp, err := sendAndRead(f, ReportSetBrightness(c.nextTx(), level))
 	if err != nil {
@@ -216,7 +216,7 @@ func (c *Controller) SetLogo(on bool) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	if _, err := sendAndRead(f, ReportSetLogoEffect(c.nextTx(), LogoEffectStatic)); err != nil {
 		return err
@@ -235,7 +235,7 @@ func (c *Controller) Apply(matrix keymap.Matrix, brightness uint8, logoOn bool) 
 	if err != nil {
 		return ApplyResult{}, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	if _, err := sendAndRead(f, ReportSetCustomFrameMode(c.nextTx())); err != nil {
 		return ApplyResult{}, fmt.Errorf("set custom frame mode: %w", err)
@@ -276,7 +276,7 @@ func (c *Controller) QueryPerfStatus() (PerfStatus, error) {
 	if err != nil {
 		return PerfStatus{}, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	st := PerfStatus{MinRPM: MinFanRPM, MaxRPM: MaxFanRPM}
 	if resp, err := sendAndRead(f, ReportGetPowerMode(c.nextTx(), 0x01)); err == nil && resp[1+0] == StatusSuccess {
@@ -311,7 +311,7 @@ func (c *Controller) SetBalancedAuto() error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	if _, err := sendAndRead(f, ReportSetPowerMode(c.nextTx(), 0x01, PerfModeBalanced, FanAuto)); err != nil {
 		return err
@@ -333,7 +333,7 @@ func (c *Controller) SetBalancedManualRPM(rpm int) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	if _, err := sendAndRead(f, ReportSetPowerMode(c.nextTx(), 0x01, PerfModeBalanced, FanManual)); err != nil {
 		return 0, err
@@ -365,7 +365,7 @@ func (c *Controller) SetCustomBoost(cpuLevel, gpuLevel uint8) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	if _, err := sendAndRead(f, ReportSetPowerMode(c.nextTx(), 0x01, PerfModeCustom, FanAuto)); err != nil {
 		return err
