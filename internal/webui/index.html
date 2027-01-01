@@ -187,14 +187,14 @@
     background: linear-gradient(180deg, #10141c 0%, #0a0d12 100%);
     border: 1px solid var(--border);
     border-radius: 14px;
-    padding: 18px;
+    padding: 14px;
     position: relative;
-    overflow-x: auto;
+    overflow: hidden;
   }
   .keyboard {
     position: relative;
-    width: 960px;
-    height: 378px;
+    width: 894px;
+    height: 344px;
     margin: 0 auto;
     background: #07090d;
     border-radius: 10px;
@@ -450,21 +450,27 @@ function renderKeyboard() {
   const prof = activeProfile();
   if (!state.layout || !prof) return;
 
-  const U = 62;
+  const wrap = kb.parentElement;
+  const availW = Math.max(540, (wrap ? wrap.clientWidth - 28 : 894));
   const GAP = 4;
-  const PAD = 14;
-  const ROW_H = 56;
-  const TOP_H = 44;
+  const PAD = 12;
+  const U = Math.min(58, Math.floor((availW - PAD * 2) / 15));
+  const ROW_H = Math.round(U * 0.9);
+  const TOP_H = Math.round(U * 0.7);
+  const totalW = PAD * 2 + 15 * U - GAP;
+  const totalH = PAD * 2 + TOP_H + GAP + 5 * (ROW_H + GAP) - GAP;
+  kb.style.width = totalW + "px";
+  kb.style.height = totalH + "px";
 
   function rowTop(y) {
     if (y === 0) return PAD;
-    if (y === 5.5) return PAD + TOP_H + GAP + 4 * (ROW_H + GAP) + (ROW_H / 2) + 2;
+    if (y === 5.5) return PAD + TOP_H + GAP + 4 * (ROW_H + GAP) + Math.floor(ROW_H / 2) + 2;
     return PAD + TOP_H + GAP + (y - 1) * (ROW_H + GAP);
   }
 
   function keyHeight(h, y) {
     if (y === 0) return TOP_H;
-    if (h === 0.5) return (ROW_H - 4) / 2;
+    if (h === 0.5) return Math.floor((ROW_H - 4) / 2);
     return ROW_H;
   }
 
@@ -921,6 +927,11 @@ async function init() {
   });
 
   initMarquee();
+  let resizeTimer = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(renderKeyboard, 60);
+  });
 
   // Fetch initial state
   try {

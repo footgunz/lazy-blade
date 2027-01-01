@@ -462,7 +462,7 @@ func OpenBrowserApp(url string) error {
 			continue
 		}
 		if _, err := os.Stat(exe); err == nil {
-			cmd := exec.Command(exe, "--app="+url, "--window-size=1120,760")
+			cmd := exec.Command(exe, "--app="+url, "--window-size=1180,800")
 			if err := cmd.Start(); err == nil {
 				return nil
 			}
