@@ -177,10 +177,10 @@ func (m *Manager) tick(force bool) {
 
 	var (
 		wantPerf   = cfg.PerfMode
-		wantManual = false
-		wantRPM    = 0
-		emergency  = false
-		errStr     = ""
+		wantManual bool
+		wantRPM    int
+		emergency  bool
+		errStr     string
 	)
 
 	// On Blade 14 (RZ09-0370), manual fan control runs in Balanced mode (0x00).

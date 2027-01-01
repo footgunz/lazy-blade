@@ -165,7 +165,7 @@ func FindMI02Path() (string, error) {
 		}
 	}
 
-	return "", errors.New("Razer Blade 14 HID interface (VID_1532&PID_0270&MI_02) not found")
+	return "", errors.New("razer blade 14 HID interface (VID_1532&PID_0270&MI_02) not found")
 }
 
 func utf16BytesToString(b []byte) string {
