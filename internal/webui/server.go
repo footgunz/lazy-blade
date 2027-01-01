@@ -11,11 +11,11 @@ import (
 	"sync"
 	"time"
 
-	"lazy-blade/internal/config"
-	"lazy-blade/internal/fanctrl"
-	"lazy-blade/internal/hid"
-	"lazy-blade/internal/keymap"
-	"lazy-blade/internal/watcher"
+	"github.com/footgunz/lazy-blade/internal/config"
+	"github.com/footgunz/lazy-blade/internal/fanctrl"
+	"github.com/footgunz/lazy-blade/internal/hid"
+	"github.com/footgunz/lazy-blade/internal/keymap"
+	"github.com/footgunz/lazy-blade/internal/watcher"
 )
 
 //go:embed index.html

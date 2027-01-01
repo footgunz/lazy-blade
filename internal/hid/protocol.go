@@ -1,7 +1,7 @@
 package hid
 
 import (
-	"lazy-blade/internal/keymap"
+	"github.com/footgunz/lazy-blade/internal/keymap"
 )
 
 const (

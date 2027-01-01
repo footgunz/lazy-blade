@@ -1,0 +1,11 @@
+version: "2"
+
+linters:
+  settings:
+    errcheck:
+      exclude-functions:
+        - (*syscall.LazyProc).Call
+        - (io.Closer).Close
+        - (net/http.ResponseWriter).Write
+        - (*lazy-blade/internal/sensors.Reader).Close
+        - (*github.com/footgunz/lazy-blade/internal/sensors.Reader).Close

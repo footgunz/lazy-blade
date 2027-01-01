@@ -15,13 +15,12 @@ import (
 	"syscall"
 	"unsafe"
 
-	"lazy-blade/internal/config"
+	"github.com/footgunz/lazy-blade/internal/config"
 )
 
 const (
 	wmNull           = 0x0000
 	wmDestroy        = 0x0002
-	wmCommand        = 0x0111
 	wmPowerBroadcast = 0x0218
 	wmLButtonUp      = 0x0202
 	wmLButtonDblClk  = 0x0203

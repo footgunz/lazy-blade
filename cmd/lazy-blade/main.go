@@ -13,15 +13,17 @@ import (
 	"syscall"
 	"unsafe"
 
-	"lazy-blade/internal/config"
-	"lazy-blade/internal/fanctrl"
-	"lazy-blade/internal/hid"
-	"lazy-blade/internal/keymap"
-	"lazy-blade/internal/sensors"
-	"lazy-blade/internal/tray"
-	"lazy-blade/internal/watcher"
-	"lazy-blade/internal/webui"
+	"github.com/footgunz/lazy-blade/internal/config"
+	"github.com/footgunz/lazy-blade/internal/fanctrl"
+	"github.com/footgunz/lazy-blade/internal/hid"
+	"github.com/footgunz/lazy-blade/internal/keymap"
+	"github.com/footgunz/lazy-blade/internal/sensors"
+	"github.com/footgunz/lazy-blade/internal/tray"
+	"github.com/footgunz/lazy-blade/internal/watcher"
+	"github.com/footgunz/lazy-blade/internal/webui"
 )
+
+var version = "dev"
 
 var (
 	modKernel32      = syscall.NewLazyDLL("kernel32.dll")
@@ -56,6 +58,7 @@ Usage:
   lazy-blade status                       Show live hardware, fan, GPU temp & config status
   lazy-blade autostart <on|off>           Enable or disable Windows login autostart
   lazy-blade profiles                     List saved lighting profiles
+  lazy-blade version                      Show build version
 `)
 }
 
@@ -88,6 +91,9 @@ func main() {
 	switch cmd {
 	case "help", "-h", "--help":
 		usage()
+
+	case "version", "-v", "--version":
+		fmt.Printf("lazy-blade %s\n", version)
 
 	case "ui":
 		fs := flag.NewFlagSet("ui", flag.ExitOnError)

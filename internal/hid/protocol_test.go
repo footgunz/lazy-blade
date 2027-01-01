@@ -3,7 +3,7 @@ package hid
 import (
 	"testing"
 
-	"lazy-blade/internal/keymap"
+	"github.com/footgunz/lazy-blade/internal/keymap"
 )
 
 func TestCapturedChecksums(t *testing.T) {

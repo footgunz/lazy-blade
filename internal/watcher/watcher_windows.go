@@ -9,9 +9,9 @@ import (
 	"time"
 	"unsafe"
 
-	"lazy-blade/internal/config"
-	"lazy-blade/internal/hid"
-	"lazy-blade/internal/keymap"
+	"github.com/footgunz/lazy-blade/internal/config"
+	"github.com/footgunz/lazy-blade/internal/hid"
+	"github.com/footgunz/lazy-blade/internal/keymap"
 )
 
 var (

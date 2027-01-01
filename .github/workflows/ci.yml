@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: windows-latest
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test -v ./...
+
+  lint:
+    runs-on: windows-latest
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.12.2
+
+  build:
+    runs-on: windows-latest
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Build Windows binaries
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          $ver = git describe --tags --always --dirty
+          go build -trimpath -ldflags="-s -w -H=windowsgui -X main.version=$ver" -o dist/lazy-blade.exe ./cmd/lazy-blade
+          go build -trimpath -ldflags="-s -w -X main.version=$ver" -o dist/lazy-blade-cli.exe ./cmd/lazy-blade
+          Get-Item dist/lazy-blade*.exe | Select-Object Name, Length
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: lazy-blade-windows-amd64
+          path: |
+            dist/lazy-blade.exe
+            dist/lazy-blade-cli.exe
+          retention-days: 7

@@ -15,6 +15,12 @@ A lightweight, pure-Go replacement utility for controlling per-key RGB keyboard 
 Requires only Go 1.22+ (zero external dependencies, zero CGO):
 
 ```powershell
+# Using Taskfile (recommended)
+task check      # vet + test + build
+task build      # build dist/lazy-blade.exe and dist/lazy-blade-cli.exe
+task run        # build and open visual editor
+
+# Or directly via PowerShell
 .\build.ps1
 ```
 

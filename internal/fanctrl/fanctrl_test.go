@@ -3,8 +3,8 @@ package fanctrl
 import (
 	"testing"
 
-	"lazy-blade/internal/config"
-	"lazy-blade/internal/hid"
+	"github.com/footgunz/lazy-blade/internal/config"
+	"github.com/footgunz/lazy-blade/internal/hid"
 )
 
 func TestEvaluateCurve(t *testing.T) {

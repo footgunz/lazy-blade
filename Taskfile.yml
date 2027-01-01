@@ -1,0 +1,62 @@
+version: '3'
+
+vars:
+  VERSION:
+    sh: git describe --tags --always --dirty 2>/dev/null || echo dev
+  DIST_DIR: dist
+
+tasks:
+  default:
+    desc: List available tasks
+    cmds:
+      - task --list
+
+  build:
+    desc: Build lazy-blade.exe (tray+GUI) and lazy-blade-cli.exe (console CLI)
+    env:
+      CGO_ENABLED: '0'
+    cmds:
+      - powershell -NoProfile -Command "New-Item -ItemType Directory -Path '{{.DIST_DIR}}' -Force | Out-Null"
+      - go build -trimpath -ldflags="-s -w -H=windowsgui -X main.version={{.VERSION}}" -o {{.DIST_DIR}}/lazy-blade.exe ./cmd/lazy-blade
+      - go build -trimpath -ldflags="-s -w -X main.version={{.VERSION}}" -o {{.DIST_DIR}}/lazy-blade-cli.exe ./cmd/lazy-blade
+
+  test:
+    desc: Run Go unit tests
+    env:
+      CGO_ENABLED: '0'
+    cmds:
+      - go test -v ./...
+
+  vet:
+    desc: Run go vet
+    env:
+      CGO_ENABLED: '0'
+    cmds:
+      - go vet ./...
+
+  lint:
+    desc: Run golangci-lint
+    env:
+      CGO_ENABLED: '0'
+    cmds:
+      - golangci-lint run
+
+  check:
+    desc: Run vet, tests, and build
+    deps: [vet, test, build]
+
+  run:
+    desc: Build and launch the tray app + visual editor
+    deps: [build]
+    cmds:
+      - ./{{.DIST_DIR}}/lazy-blade.exe ui
+
+  status:
+    desc: Query live Razer Blade 14 hardware, fan, and GPU telemetry
+    cmds:
+      - go run ./cmd/lazy-blade status
+
+  clean:
+    desc: Remove build artifacts
+    cmds:
+      - powershell -NoProfile -Command "Remove-Item -Recurse -Force '{{.DIST_DIR}}' -ErrorAction SilentlyContinue"
