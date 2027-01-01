@@ -40,6 +40,32 @@ const (
 	MaxFanRPM = 5400
 )
 
+type DeviceStatus struct {
+	DevicePath       string `json:"devicePath"`
+	DeviceMode       uint8  `json:"deviceMode"`
+	Brightness       uint8  `json:"brightness"`
+	BrightnessPct    int    `json:"brightnessPct"`
+	BrightnessStatus uint8  `json:"brightnessStatus"`
+	BacklightAwake   bool   `json:"backlightAwake"`
+	LogoOn           bool   `json:"logoOn"`
+	LogoEffect       uint8  `json:"logoEffect"`
+}
+
+type PerfStatus struct {
+	PerfMode  uint8 `json:"perfMode"` // 0=Balanced, 4=Custom
+	FanManual bool  `json:"fanManual"`
+	FanRPM    int   `json:"fanRpm"`
+	MinRPM    int   `json:"minRpm"`
+	MaxRPM    int   `json:"maxRpm"`
+	CPUBoost  uint8 `json:"cpuBoost"` // 0..3
+	GPUBoost  uint8 `json:"gpuBoost"` // 0..2
+}
+
+type ApplyResult struct {
+	BrightnessStatus uint8
+	BacklightAwake   bool
+}
+
 // CalcCRC computes the Razer 90-byte XOR checksum over bytes 2..87 inclusive.
 func CalcCRC(frame *[FrameSize]byte) byte {
 	var crc byte

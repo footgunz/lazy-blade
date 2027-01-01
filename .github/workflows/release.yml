@@ -9,23 +9,20 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  build-windows:
     runs-on: windows-latest
     env:
       CGO_ENABLED: '0'
     steps:
       - uses: actions/checkout@v5
-
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-
-      - name: Verify tests
+      - name: Verify Windows tests
         run: |
           go vet ./...
           go test -v ./...
-
-      - name: Build release binaries and archive
+      - name: Build Windows binaries and archive
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
@@ -35,34 +32,85 @@ jobs:
           go build -trimpath -ldflags="-s -w -X main.version=$tag" -o dist/lazy-blade-cli.exe ./cmd/lazy-blade
 
           Copy-Item dist/lazy-blade.exe, dist/lazy-blade-cli.exe, README.md, LICENSE dist/pkg/
-          $zip = "dist/lazy-blade-$tag-windows-amd64.zip"
-          Compress-Archive -Path dist/pkg/* -DestinationPath $zip -Force
-
-          $hashes = Get-FileHash -Algorithm SHA256 dist/lazy-blade.exe, dist/lazy-blade-cli.exe, $zip |
-            ForEach-Object { "{0}  {1}" -f $_.Hash.ToLower(), (Split-Path $_.Path -Leaf) }
-          Set-Content -Path dist/SHA256SUMS.txt -Value $hashes -Encoding ascii
-          Get-Content dist/SHA256SUMS.txt
-
-      - name: Upload workflow artifacts
+          Compress-Archive -Path dist/pkg/* -DestinationPath "dist/lazy-blade-$tag-windows-amd64.zip" -Force
+      - name: Upload Windows release assets
         uses: actions/upload-artifact@v4
         with:
-          name: lazy-blade-${{ github.ref_name }}-windows-amd64
+          name: release-windows-amd64
           path: |
             dist/lazy-blade.exe
             dist/lazy-blade-cli.exe
             dist/lazy-blade-${{ github.ref_name }}-windows-amd64.zip
-            dist/SHA256SUMS.txt
+
+  build-linux:
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Verify Linux tests
+        run: |
+          go vet ./...
+          go test -v ./...
+      - name: Build Linux binary and archive
+        run: |
+          tag="${{ github.ref_name }}"
+          mkdir -p dist/pkg
+
+          go build -trimpath -ldflags="-s -w -X main.version=$tag" -o dist/lazy-blade-linux-amd64 ./cmd/lazy-blade
+          cp dist/lazy-blade-linux-amd64 dist/pkg/lazy-blade
+          cp packaging/linux/99-lazy-blade.rules packaging/linux/lazy-blade.service README.md LICENSE dist/pkg/
+          tar -czf "dist/lazy-blade-$tag-linux-amd64.tar.gz" -C dist/pkg .
+      - name: Upload Linux release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux-amd64
+          path: |
+            dist/lazy-blade-linux-amd64
+            dist/lazy-blade-${{ github.ref_name }}-linux-amd64.tar.gz
+
+  release:
+    needs: [build-windows, build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd dist
+          sha256sum \
+            lazy-blade.exe \
+            lazy-blade-cli.exe \
+            "lazy-blade-${{ github.ref_name }}-windows-amd64.zip" \
+            lazy-blade-linux-amd64 \
+            "lazy-blade-${{ github.ref_name }}-linux-amd64.tar.gz" \
+            > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload combined release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: lazy-blade-${{ github.ref_name }}-all
+          path: dist/*
 
       - name: Publish GitHub Release
-        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "${{ github.ref_name }}"
-          gh release create $tag `
-            dist/lazy-blade.exe `
-            dist/lazy-blade-cli.exe `
-            "dist/lazy-blade-$tag-windows-amd64.zip" `
-            dist/SHA256SUMS.txt `
-            --title "lazy-blade $tag" `
+          tag="${{ github.ref_name }}"
+          gh release create "$tag" \
+            dist/lazy-blade.exe \
+            dist/lazy-blade-cli.exe \
+            "dist/lazy-blade-$tag-windows-amd64.zip" \
+            dist/lazy-blade-linux-amd64 \
+            "dist/lazy-blade-$tag-linux-amd64.tar.gz" \
+            dist/SHA256SUMS.txt \
+            --title "lazy-blade $tag" \
             --generate-notes

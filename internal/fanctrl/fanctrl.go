@@ -183,6 +183,20 @@ func (m *Manager) tick(force bool) {
 		errStr     string
 	)
 
+	// Determine peak available temperature (GPU on Windows; max(GPU, CPU) on Linux).
+	tempOK := false
+	controlTempC := 0
+	if reading.GPUAvailable {
+		tempOK = true
+		controlTempC = reading.GPUTempC
+	}
+	if reading.CPUAvailable {
+		if !tempOK || reading.CPUTempC > controlTempC {
+			controlTempC = reading.CPUTempC
+		}
+		tempOK = true
+	}
+
 	// On Blade 14 (RZ09-0370), manual fan control runs in Balanced mode (0x00).
 	failSafe := effectiveFailSafe(cfg)
 	switch cfg.FanMode {
@@ -190,17 +204,17 @@ func (m *Manager) tick(force bool) {
 		wantPerf = config.PerfBalanced
 		wantManual = true
 		wantRPM = hid.ClampRPM(cfg.ManualRPM)
-		if reading.GPUAvailable && (reading.GPUTempC >= failSafe || (m.lastEmergency && reading.GPUTempC > failSafe-FailSafeHysteresisC)) {
+		if tempOK && (controlTempC >= failSafe || (m.lastEmergency && controlTempC > failSafe-FailSafeHysteresisC)) {
 			wantRPM = hid.MaxFanRPM
 			emergency = true
 		}
 
 	case config.FanCurve:
 		wantPerf = config.PerfBalanced
-		if !reading.GPUAvailable {
+		if !tempOK {
 			m.sensorMisses++
 			if m.sensorMisses >= 3 || !m.hasApplied {
-				// Fail-safe: revert to hardware Auto if GPU sensor is unavailable (e.g. dGPU asleep)
+				// Fail-safe: revert to hardware Auto if temp sensors are unavailable
 				wantManual = false
 				wantRPM = 0
 			} else {
@@ -209,10 +223,10 @@ func (m *Manager) tick(force bool) {
 			}
 		} else {
 			m.sensorMisses = 0
-			useMan, rpm, emerg := EvaluateCurve(reading.GPUTempC, cfg, m.lastManual, m.lastEmergency)
+			useMan, rpm, emerg := EvaluateCurve(controlTempC, cfg, m.lastManual, m.lastEmergency)
 			// Apply small deadband when stepping RPM down to avoid fan hunting
 			if !force && useMan && m.lastManual && !emerg && rpm < m.lastRPM {
-				if m.lastTempC-reading.GPUTempC < StepHysteresisC {
+				if m.lastTempC-controlTempC < StepHysteresisC {
 					rpm = m.lastRPM
 				}
 			}
@@ -253,8 +267,8 @@ func (m *Manager) tick(force bool) {
 			m.lastRPM = wantRPM
 			m.lastCPUBoost = cfg.CPUBoost
 			m.lastGPUBoost = cfg.GPUBoost
-			if reading.GPUAvailable {
-				m.lastTempC = reading.GPUTempC
+			if tempOK {
+				m.lastTempC = controlTempC
 			}
 		}
 	}

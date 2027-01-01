@@ -1,5 +1,3 @@
-//go:build windows
-
 package main
 
 import (
@@ -11,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
-	"unsafe"
 
 	"github.com/footgunz/lazy-blade/internal/config"
 	"github.com/footgunz/lazy-blade/internal/fanctrl"
@@ -25,25 +22,6 @@ import (
 
 var version = "dev"
 
-var (
-	modKernel32      = syscall.NewLazyDLL("kernel32.dll")
-	procCreateMutexW = modKernel32.NewProc("CreateMutexW")
-)
-
-const errAlreadyExists = syscall.Errno(183)
-
-func acquireSingleInstance() (syscall.Handle, bool) {
-	name, _ := syscall.UTF16PtrFromString(`Local\LazyBladeSingleInstance`)
-	h, _, err := procCreateMutexW.Call(0, 0, uintptr(unsafe.Pointer(name)))
-	if h == 0 {
-		return 0, true
-	}
-	if err == errAlreadyExists {
-		return syscall.Handle(h), false
-	}
-	return syscall.Handle(h), true
-}
-
 func usage() {
 	fmt.Print(`lazy-blade — lightweight Razer Blade 14 (RZ09-0370) keyboard & lid logo controller
 
@@ -56,7 +34,7 @@ Usage:
   lazy-blade fan <auto|curve|3300-5400>   Set fan mode or manual RPM (3300..5400)
   lazy-blade perf <balanced|custom> [--cpu low|med|high|boost] [--gpu low|med|high]
   lazy-blade status                       Show live hardware, fan, GPU temp & config status
-  lazy-blade autostart <on|off>           Enable or disable Windows login autostart
+  lazy-blade autostart <on|off>           Enable or disable login autostart
   lazy-blade profiles                     List saved lighting profiles
   lazy-blade version                      Show build version
 `)
@@ -214,7 +192,7 @@ func main() {
 			if err != nil {
 				log.Fatalf("save config: %v", err)
 			}
-			fmt.Println("Fan mode saved as GPU Temp Curve (active while lazy-blade tray daemon runs)")
+			fmt.Println("Fan mode saved as Temp Curve (active while lazy-blade daemon runs)")
 		default:
 			rpm, err := strconv.Atoi(arg)
 			if err != nil || rpm < hid.MinFanRPM || rpm > hid.MaxFanRPM {
@@ -303,7 +281,10 @@ func main() {
 		if rd.GPUAvailable {
 			fmt.Printf("NVIDIA GPU   : %d C | %.1f W | %d%% util\n", rd.GPUTempC, rd.GPUPowerW, rd.GPUUtilPct)
 		} else {
-			fmt.Printf("NVIDIA GPU   : unavailable (asleep or no NVML)\n")
+			fmt.Printf("NVIDIA GPU   : unavailable (asleep or no NVML/nvidia-smi)\n")
+		}
+		if rd.CPUAvailable {
+			fmt.Printf("CPU Sensor   : %d C | %d%% load\n", rd.CPUTempC, rd.CPULoadPct)
 		}
 		fmt.Printf("Active Prof  : %s (%s) — base=%s, overrides=%d\n",
 			prof.Name, prof.ID, prof.BaseColor, len(prof.Keys))
@@ -385,11 +366,12 @@ func runForegroundUI(ctrl *hid.Controller, store *config.Store, port int) {
 }
 
 func runTray(ctrl *hid.Controller, store *config.Store, openUIImmediately bool, port int) {
-	_, ok := acquireSingleInstance()
+	releaseLock, ok := acquireSingleInstance()
 	if !ok {
-		log.Println("lazy-blade is already running in the system tray.")
+		log.Println("lazy-blade is already running.")
 		return
 	}
+	defer releaseLock()
 
 	w := watcher.New(ctrl, store)
 	w.Start()

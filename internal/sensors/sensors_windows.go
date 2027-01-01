@@ -34,14 +34,6 @@ func (ft fileTime) uint64() uint64 {
 	return (uint64(ft.High) << 32) | uint64(ft.Low)
 }
 
-type Reading struct {
-	GPUAvailable bool    `json:"gpuAvailable"`
-	GPUTempC     int     `json:"gpuTempC"`
-	GPUPowerW    float64 `json:"gpuPowerW"`
-	GPUUtilPct   int     `json:"gpuUtilPct"`
-	CPULoadPct   int     `json:"cpuLoadPct"`
-}
-
 type Reader struct {
 	mu          sync.Mutex
 	nvmlReady   bool

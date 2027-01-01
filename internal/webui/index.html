@@ -1424,7 +1424,11 @@ function renderLiveStats() {
     el("statGpuUtil").textContent = "--%";
     el("tabGpuBadge").textContent = "";
   }
-  el("statCpuLoad").textContent = r.cpuLoadPct + "%";
+  if (r.cpuAvailable) {
+    el("statCpuLoad").textContent = `${r.cpuTempC}°C / ${r.cpuLoadPct}%`;
+  } else {
+    el("statCpuLoad").textContent = r.cpuLoadPct + "%";
+  }
 
   const fanEl = el("statFanState");
   const fsTemp = (perfState.perf && perfState.perf.failSafeTempC) ? perfState.perf.failSafeTempC : 78;
@@ -1561,12 +1565,20 @@ function renderCurveSVG() {
   ].join(" ");
   html += `<polyline points="${poly}" fill="none" stroke="#00e5ff" stroke-width="2.5" />`;
 
-  // Live GPU temp marker
-  if (perfState.live && perfState.live.reading && perfState.live.reading.gpuAvailable) {
-    const gt = perfState.live.reading.gpuTempC;
-    const gx = xOf(Math.max(TMIN, Math.min(TMAX, gt)));
-    html += `<line x1="${gx}" y1="${MT}" x2="${gx}" y2="${MT + PH}" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4 3" />`;
-    el("curveLiveNote").textContent = `Live GPU: ${gt}°C → ${perfState.live.effectiveFanMode === "manual" ? perfState.live.targetRpm + " RPM" : "Auto"}`;
+  // Live peak temp marker (GPU on Windows; max(GPU, CPU) on Linux)
+  if (perfState.live && perfState.live.reading) {
+    const rd = perfState.live.reading;
+    let peak = null, src = "GPU";
+    if (rd.gpuAvailable) peak = rd.gpuTempC;
+    if (rd.cpuAvailable && (peak === null || rd.cpuTempC > peak)) {
+      peak = rd.cpuTempC;
+      src = "CPU";
+    }
+    if (peak !== null) {
+      const gx = xOf(Math.max(TMIN, Math.min(TMAX, peak)));
+      html += `<line x1="${gx}" y1="${MT}" x2="${gx}" y2="${MT + PH}" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4 3" />`;
+      el("curveLiveNote").textContent = `Live ${src}: ${peak}°C → ${perfState.live.effectiveFanMode === "manual" ? perfState.live.targetRpm + " RPM" : "Auto"}`;
+    }
   }
 
   // Draggable handles

@@ -1,0 +1,12 @@
+[Unit]
+Description=lazy-blade — Razer Blade 14 RGB & Fan Controller
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/lazy-blade
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
