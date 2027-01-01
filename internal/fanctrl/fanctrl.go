@@ -12,9 +12,11 @@ import (
 )
 
 const (
-	EmergencyTempC  = 85
-	IdleHysteresisC = 3
-	StepHysteresisC = 2
+	DefaultFailSafeTempC = 78
+	MaxFailSafeTempC     = 82
+	FailSafeHysteresisC  = 4
+	IdleHysteresisC      = 3
+	StepHysteresisC      = 2
 )
 
 type Status struct {
@@ -26,10 +28,25 @@ type Status struct {
 	LastError         string          `json:"lastError,omitempty"`
 }
 
+func effectiveFailSafe(cfg config.PerfConfig) int {
+	t := cfg.FailSafeTempC
+	if t <= 0 {
+		t = DefaultFailSafeTempC
+	}
+	if t > MaxFailSafeTempC {
+		t = MaxFailSafeTempC
+	}
+	if t < 65 {
+		t = 65
+	}
+	return t
+}
+
 // EvaluateCurve computes whether manual fan mode should be active and the target RPM
-// for a given GPU temperature, applying idle hysteresis and an 85C max-fan fail-safe.
-func EvaluateCurve(tempC int, cfg config.PerfConfig, currentlyManual bool) (useManual bool, targetRPM int, emergency bool) {
-	if tempC >= EmergencyTempC {
+// for a given GPU temperature, applying idle hysteresis and a conservative max-fan fail-safe.
+func EvaluateCurve(tempC int, cfg config.PerfConfig, currentlyManual bool, currentlyEmergency bool) (useManual bool, targetRPM int, emergency bool) {
+	failSafe := effectiveFailSafe(cfg)
+	if tempC >= failSafe || (currentlyEmergency && tempC > failSafe-FailSafeHysteresisC) {
 		return true, hid.MaxFanRPM, true
 	}
 
@@ -80,6 +97,7 @@ type Manager struct {
 	stopOnce sync.Once
 
 	lastManual    bool
+	lastEmergency bool
 	lastRPM       int
 	lastTempC     int
 	lastPerfMode  string
@@ -166,12 +184,13 @@ func (m *Manager) tick(force bool) {
 	)
 
 	// On Blade 14 (RZ09-0370), manual fan control runs in Balanced mode (0x00).
+	failSafe := effectiveFailSafe(cfg)
 	switch cfg.FanMode {
 	case config.FanManual:
 		wantPerf = config.PerfBalanced
 		wantManual = true
 		wantRPM = hid.ClampRPM(cfg.ManualRPM)
-		if reading.GPUAvailable && reading.GPUTempC >= EmergencyTempC {
+		if reading.GPUAvailable && (reading.GPUTempC >= failSafe || (m.lastEmergency && reading.GPUTempC > failSafe-FailSafeHysteresisC)) {
 			wantRPM = hid.MaxFanRPM
 			emergency = true
 		}
@@ -190,7 +209,7 @@ func (m *Manager) tick(force bool) {
 			}
 		} else {
 			m.sensorMisses = 0
-			useMan, rpm, emerg := EvaluateCurve(reading.GPUTempC, cfg, m.lastManual)
+			useMan, rpm, emerg := EvaluateCurve(reading.GPUTempC, cfg, m.lastManual, m.lastEmergency)
 			// Apply small deadband when stepping RPM down to avoid fan hunting
 			if !force && useMan && m.lastManual && !emerg && rpm < m.lastRPM {
 				if m.lastTempC-reading.GPUTempC < StepHysteresisC {
@@ -230,6 +249,7 @@ func (m *Manager) tick(force bool) {
 			m.hasApplied = true
 			m.lastPerfMode = wantPerf
 			m.lastManual = wantManual
+			m.lastEmergency = emergency
 			m.lastRPM = wantRPM
 			m.lastCPUBoost = cfg.CPUBoost
 			m.lastGPUBoost = cfg.GPUBoost

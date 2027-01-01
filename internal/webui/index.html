@@ -590,7 +590,7 @@
       <div id="curveSummaryPanel" class="hidden" style="margin-top:10px;">
         <div class="row">
           <span style="font-size:13px;">Hardware Auto below</span>
-          <input type="number" id="autoBelowTemp" min="0" max="80" value="52" style="width:66px;padding:4px 8px;background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:6px;font-family:monospace;" />
+          <input type="number" id="autoBelowTemp" min="0" max="75" value="50" style="width:66px;padding:4px 8px;background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:6px;font-family:monospace;" />
           <span style="font-size:13px;color:var(--muted);">°C (0 = always manual)</span>
         </div>
         <div class="row">
@@ -600,8 +600,13 @@
           <button class="pill" data-curve-preset="cool">Aggressive Cool</button>
         </div>
       </div>
+      <div class="row" style="margin-top:10px;">
+        <span style="font-size:13px;">Fail-safe 5400 RPM at</span>
+        <input type="number" id="failSafeTemp" min="65" max="82" value="78" style="width:66px;padding:4px 8px;background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:6px;font-family:monospace;" />
+        <span style="font-size:12px;color:var(--muted);">°C (65–82 °C cap, 4 °C cooldown)</span>
+      </div>
       <div class="safety-note">
-        Fail-safe: Always reverts to Hardware Auto on app exit/sleep, and forces 5400 RPM max at ≥ 85 °C GPU temp.
+        Fail-safe: Always reverts to Hardware Auto on app exit/sleep, and forces 5400 RPM max at ≥ <span id="failSafeLabel">78</span> °C GPU temp.
       </div>
     </div>
   </div>
@@ -1203,30 +1208,33 @@ async function init() {
 // ============================================================
 const CURVE_PRESETS = {
   quiet: {
-    autoBelowTempC: 58,
+    autoBelowTempC: 55,
+    failSafeTempC: 78,
     curve: [
-      { tempC: 60, rpm: 3300 },
-      { tempC: 70, rpm: 3800 },
-      { tempC: 78, rpm: 4500 },
-      { tempC: 84, rpm: 5400 }
+      { tempC: 55, rpm: 3300 },
+      { tempC: 64, rpm: 3900 },
+      { tempC: 72, rpm: 4600 },
+      { tempC: 77, rpm: 5400 }
     ]
   },
   balanced: {
-    autoBelowTempC: 52,
+    autoBelowTempC: 50,
+    failSafeTempC: 78,
     curve: [
-      { tempC: 55, rpm: 3300 },
-      { tempC: 65, rpm: 4000 },
-      { tempC: 75, rpm: 4800 },
-      { tempC: 82, rpm: 5400 }
+      { tempC: 50, rpm: 3400 },
+      { tempC: 60, rpm: 4200 },
+      { tempC: 70, rpm: 4900 },
+      { tempC: 76, rpm: 5400 }
     ]
   },
   cool: {
     autoBelowTempC: 45,
+    failSafeTempC: 74,
     curve: [
-      { tempC: 48, rpm: 3600 },
-      { tempC: 60, rpm: 4400 },
-      { tempC: 70, rpm: 5000 },
-      { tempC: 78, rpm: 5400 }
+      { tempC: 45, rpm: 3600 },
+      { tempC: 55, rpm: 4400 },
+      { tempC: 65, rpm: 5000 },
+      { tempC: 72, rpm: 5400 }
     ]
   }
 };
@@ -1324,8 +1332,16 @@ function initPerfTab() {
 
   el("autoBelowTemp").addEventListener("change", (e) => {
     if (!perfState.perf) return;
-    const v = Math.max(0, Math.min(80, parseInt(e.target.value, 10) || 0));
+    const v = Math.max(0, Math.min(75, parseInt(e.target.value, 10) || 0));
     perfState.perf.autoBelowTempC = v;
+    renderPerfUI();
+    savePerfNow();
+  });
+
+  el("failSafeTemp").addEventListener("change", (e) => {
+    if (!perfState.perf) return;
+    const v = Math.max(65, Math.min(82, parseInt(e.target.value, 10) || 78));
+    perfState.perf.failSafeTempC = v;
     renderPerfUI();
     savePerfNow();
   });
@@ -1336,6 +1352,7 @@ function initPerfTab() {
       const preset = CURVE_PRESETS[b.dataset.curvePreset];
       if (!preset) return;
       perfState.perf.autoBelowTempC = preset.autoBelowTempC;
+      perfState.perf.failSafeTempC = preset.failSafeTempC;
       perfState.perf.curve = preset.curve.map(pt => ({ ...pt }));
       perfState.perf.fanMode = "curve";
       perfState.perf.perfMode = "balanced";
@@ -1410,8 +1427,9 @@ function renderLiveStats() {
   el("statCpuLoad").textContent = r.cpuLoadPct + "%";
 
   const fanEl = el("statFanState");
+  const fsTemp = (perfState.perf && perfState.perf.failSafeTempC) ? perfState.perf.failSafeTempC : 78;
   if (live.emergencyActive) {
-    fanEl.textContent = "MAX 5400 (≥85°C)";
+    fanEl.textContent = `MAX 5400 (≥${fsTemp}°C)`;
     fanEl.style.color = "var(--danger)";
   } else if (live.effectiveFanMode === "manual") {
     fanEl.textContent = "Manual " + live.targetRpm + " RPM";
@@ -1450,6 +1468,8 @@ function renderPerfUI() {
   el("manualRpmSlider").value = p.manualRpm;
   el("manualRpmVal").textContent = p.manualRpm + " RPM";
   el("autoBelowTemp").value = p.autoBelowTempC;
+  el("failSafeTemp").value = p.failSafeTempC || 78;
+  el("failSafeLabel").textContent = p.failSafeTempC || 78;
 
   renderCurveSVG();
   renderCurveTable();
@@ -1513,10 +1533,12 @@ function renderCurveSVG() {
     html += `<text x="${ML + 6}" y="${MT + 14}" fill="#44d62c" font-size="11">Hardware Auto (&lt;${p.autoBelowTempC}°C)</text>`;
   }
 
-  // Emergency 85C line
-  const ex = xOf(85);
-  html += `<line x1="${ex}" y1="${MT}" x2="${ex}" y2="${MT + PH}" stroke="#ef444488" stroke-dasharray="3 3" />`;
-  html += `<text x="${ex - 4}" y="${MT + 14}" fill="#ef4444" font-size="10" text-anchor="end">85°C Max</text>`;
+  // Configurable fail-safe max-fan line
+  const fsTemp = p.failSafeTempC || 78;
+  const ex = xOf(Math.max(TMIN, Math.min(TMAX, fsTemp)));
+  html += `<rect x="${ex}" y="${MT}" width="${Math.max(0, ML + PW - ex)}" height="${PH}" fill="#ef444418" />`;
+  html += `<line x1="${ex}" y1="${MT}" x2="${ex}" y2="${MT + PH}" stroke="#ef4444aa" stroke-dasharray="3 3" />`;
+  html += `<text x="${ex - 4}" y="${MT + 14}" fill="#ef4444" font-size="10" text-anchor="end">${fsTemp}°C Fail-safe</text>`;
 
   // Grid lines
   for (let t = 30; t <= 90; t += 10) {

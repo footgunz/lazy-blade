@@ -35,6 +35,7 @@ type PerfConfig struct {
 	FanMode        string       `json:"fanMode"`        // "auto" | "manual" | "curve"
 	ManualRPM      int          `json:"manualRpm"`      // 3300..5400
 	AutoBelowTempC int          `json:"autoBelowTempC"` // 0 = disabled; below this temp use hardware Auto
+	FailSafeTempC  int          `json:"failSafeTempC"`  // 65..82 (default 78): force 5400 RPM max
 	Curve          []CurvePoint `json:"curve"`
 }
 
@@ -76,12 +77,13 @@ func DefaultPerfConfig() PerfConfig {
 		GPUBoost:       1, // Medium
 		FanMode:        FanAuto,
 		ManualRPM:      4300,
-		AutoBelowTempC: 52,
+		AutoBelowTempC: 50,
+		FailSafeTempC:  78,
 		Curve: []CurvePoint{
-			{TempC: 55, RPM: 3300},
-			{TempC: 65, RPM: 4000},
-			{TempC: 75, RPM: 4800},
-			{TempC: 82, RPM: 5400},
+			{TempC: 50, RPM: 3400},
+			{TempC: 60, RPM: 4200},
+			{TempC: 70, RPM: 4900},
+			{TempC: 76, RPM: 5400},
 		},
 	}
 }
@@ -216,8 +218,17 @@ func normalizePerf(p *PerfConfig) {
 	if p.AutoBelowTempC < 0 {
 		p.AutoBelowTempC = 0
 	}
-	if p.AutoBelowTempC > 80 {
-		p.AutoBelowTempC = 80
+	if p.AutoBelowTempC > 75 {
+		p.AutoBelowTempC = 75
+	}
+	if p.FailSafeTempC == 0 {
+		p.FailSafeTempC = 78
+	}
+	if p.FailSafeTempC < 65 {
+		p.FailSafeTempC = 65
+	}
+	if p.FailSafeTempC > 82 {
+		p.FailSafeTempC = 82
 	}
 	if len(p.Curve) < 2 {
 		p.Curve = DefaultPerfConfig().Curve
