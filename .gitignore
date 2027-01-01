@@ -1,0 +1,21 @@
+# Raw USB captures can contain sensitive input (e.g. keystrokes on the same hub).
+# Keep raw pcaps local; commit sanitized parses and protocol notes in docs/.
+captures/*.pcap
+captures/*.pcapng
+captures/*.cap
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Build outputs
+bin/
+obj/
+dist/
+*.exe
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
