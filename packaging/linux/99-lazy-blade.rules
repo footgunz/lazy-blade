@@ -1,0 +1,3 @@
+# Allow logged-in desktop users (via systemd-logind uaccess) to access
+# the Razer Blade 14 (2021, RZ09-0370) HID interface without root or OpenRazer.
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0270", MODE="0660", TAG+="uaccess"

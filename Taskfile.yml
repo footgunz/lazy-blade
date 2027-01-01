@@ -12,11 +12,37 @@ tasks:
       - task --list
 
   build:
-    desc: Build lazy-blade.exe (tray+GUI) and lazy-blade-cli.exe (console CLI)
+    desc: Build lazy-blade binaries for the current OS
     env:
       CGO_ENABLED: '0'
     cmds:
-      - powershell -NoProfile -Command "New-Item -ItemType Directory -Path '{{.DIST_DIR}}' -Force | Out-Null"
+      - cmd: |
+          {{if eq OS "windows"}}powershell -NoProfile -Command "New-Item -ItemType Directory -Path '{{.DIST_DIR}}' -Force | Out-Null"{{else}}mkdir -p '{{.DIST_DIR}}'{{end}}
+      - cmd: |
+          {{if eq OS "windows"}}go build -trimpath -ldflags="-s -w -H=windowsgui -X main.version={{.VERSION}}" -o {{.DIST_DIR}}/lazy-blade.exe ./cmd/lazy-blade{{else}}go build -trimpath -ldflags="-s -w -X main.version={{.VERSION}}" -o {{.DIST_DIR}}/lazy-blade ./cmd/lazy-blade{{end}}
+      - cmd: |
+          {{if eq OS "windows"}}go build -trimpath -ldflags="-s -w -X main.version={{.VERSION}}" -o {{.DIST_DIR}}/lazy-blade-cli.exe ./cmd/lazy-blade{{else}}true{{end}}
+
+  build-linux:
+    desc: Cross-compile static Linux amd64 binary (CGO_ENABLED=0)
+    env:
+      GOOS: linux
+      GOARCH: amd64
+      CGO_ENABLED: '0'
+    cmds:
+      - cmd: |
+          {{if eq OS "windows"}}powershell -NoProfile -Command "New-Item -ItemType Directory -Path '{{.DIST_DIR}}' -Force | Out-Null"{{else}}mkdir -p '{{.DIST_DIR}}'{{end}}
+      - go build -trimpath -ldflags="-s -w -X main.version={{.VERSION}}" -o {{.DIST_DIR}}/lazy-blade-linux-amd64 ./cmd/lazy-blade
+
+  build-windows:
+    desc: Cross-compile Windows amd64 binaries (CGO_ENABLED=0)
+    env:
+      GOOS: windows
+      GOARCH: amd64
+      CGO_ENABLED: '0'
+    cmds:
+      - cmd: |
+          {{if eq OS "windows"}}powershell -NoProfile -Command "New-Item -ItemType Directory -Path '{{.DIST_DIR}}' -Force | Out-Null"{{else}}mkdir -p '{{.DIST_DIR}}'{{end}}
       - go build -trimpath -ldflags="-s -w -H=windowsgui -X main.version={{.VERSION}}" -o {{.DIST_DIR}}/lazy-blade.exe ./cmd/lazy-blade
       - go build -trimpath -ldflags="-s -w -X main.version={{.VERSION}}" -o {{.DIST_DIR}}/lazy-blade-cli.exe ./cmd/lazy-blade
 
@@ -46,17 +72,19 @@ tasks:
     deps: [vet, test, build]
 
   run:
-    desc: Build and launch the tray app + visual editor
+    desc: Build and launch the daemon + visual editor
     deps: [build]
     cmds:
-      - ./{{.DIST_DIR}}/lazy-blade.exe ui
+      - cmd: |
+          {{if eq OS "windows"}}./{{.DIST_DIR}}/lazy-blade.exe ui{{else}}./{{.DIST_DIR}}/lazy-blade ui{{end}}
 
   status:
-    desc: Query live Razer Blade 14 hardware, fan, and GPU telemetry
+    desc: Query live Razer Blade 14 hardware, fan, and sensor telemetry
     cmds:
       - go run ./cmd/lazy-blade status
 
   clean:
     desc: Remove build artifacts
     cmds:
-      - powershell -NoProfile -Command "Remove-Item -Recurse -Force '{{.DIST_DIR}}' -ErrorAction SilentlyContinue"
+      - cmd: |
+          {{if eq OS "windows"}}powershell -NoProfile -Command "Remove-Item -Recurse -Force '{{.DIST_DIR}}' -ErrorAction SilentlyContinue"{{else}}rm -rf '{{.DIST_DIR}}'{{end}}
