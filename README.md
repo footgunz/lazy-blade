@@ -6,6 +6,7 @@ A lightweight, pure-Go replacement utility for controlling per-key RGB keyboard 
 
 - **Driver-free Windows HID control:** Talks directly to `VID_1532&PID_0270&MI_02` via native `setupapi.dll` + `hid.dll` using `dwDesiredAccess = 0`.
 - **Visual Blade 14 keyboard editor (`//go:embed`):** Accurate 78-key layout with click, Ctrl/Shift-click, marquee drag-select, paint-brush drag mode, quick-select groups (WASD, Arrows, Function row, etc.), color swatches, brightness slider, lid logo toggle, and live hardware preview.
+- **Performance & Fan Curve control:** Balanced / Custom (CPU & GPU boost) modes, Hardware Auto / Manual RPM (`3300–5400 RPM`) / interactive draggable **GPU Temp → Fan RPM curve** driven by live `nvml.dll` GPU temperature with hysteresis, 85 °C max-fan fail-safe, and automatic Hardware-Auto revert on exit/sleep.
 - **Smart wake/idle repaint watcher:** Detects return from hardware backlight idle (`GetLastInputInfo`) and sleep/resume (`WM_POWERBROADCAST`) to immediately repaint your custom layout and lid logo state (eliminating the firmware's rainbow fallback), with an optional *"Always keep awake"* mode.
 - **Minimal Windows system tray + CLI:** Switch profiles, toggle lid logo, open the editor in a clean chromeless Edge/Chrome `--app` window (0 MB GUI overhead when closed), and toggle Windows autostart (`HKCU\...\Run`).
 
@@ -36,6 +37,10 @@ Produces:
 .\dist\lazy-blade-cli.exe apply "Default (WASD)"
 .\dist\lazy-blade-cli.exe brightness 70
 .\dist\lazy-blade-cli.exe logo off
+.\dist\lazy-blade-cli.exe fan auto
+.\dist\lazy-blade-cli.exe fan 4300
+.\dist\lazy-blade-cli.exe fan curve
+.\dist\lazy-blade-cli.exe perf custom --cpu high --gpu high
 .\dist\lazy-blade-cli.exe autostart on
 ```
 

@@ -25,6 +25,19 @@ const (
 	LogoEffectBreathing = 0x02
 
 	MatrixEffectCustomFrame = 0x05
+
+	// Cooling & Performance (command class 0x0D)
+	PerfModeBalanced = 0x00
+	PerfModeCustom   = 0x04
+
+	FanAuto   = 0x00
+	FanManual = 0x01
+
+	BoostTargetCPU = 0x01
+	BoostTargetGPU = 0x02
+
+	MinFanRPM = 3300
+	MaxFanRPM = 5400
 )
 
 // CalcCRC computes the Razer 90-byte XOR checksum over bytes 2..87 inclusive.
@@ -108,6 +121,45 @@ func ReportGetLogoEffect(txID byte) [ReportSize]byte {
 
 func ReportGetDeviceMode(txID byte) [ReportSize]byte {
 	return BuildReport(txID, 0x02, 0x00, 0x84, []byte{0x00, 0x00})
+}
+
+func ReportSetPowerMode(txID, zone, perfMode, fanManual byte) [ReportSize]byte {
+	return BuildReport(txID, 0x04, 0x0D, 0x02, []byte{0x01, zone, perfMode, fanManual})
+}
+
+func ReportGetPowerMode(txID, zone byte) [ReportSize]byte {
+	return BuildReport(txID, 0x04, 0x0D, 0x82, []byte{0x01, zone, 0x00, 0x00})
+}
+
+func ReportSetFanRPM(txID, zone, rpmDiv100 byte) [ReportSize]byte {
+	return BuildReport(txID, 0x03, 0x0D, 0x01, []byte{0x01, zone, rpmDiv100})
+}
+
+func ReportGetFanRPM(txID, zone byte) [ReportSize]byte {
+	return BuildReport(txID, 0x03, 0x0D, 0x81, []byte{0x01, zone, 0x00})
+}
+
+func ReportGetFanLimits(txID byte) [ReportSize]byte {
+	return BuildReport(txID, 0x0C, 0x0D, 0x83, make([]byte, 12))
+}
+
+func ReportSetBoost(txID, target, level byte) [ReportSize]byte {
+	return BuildReport(txID, 0x03, 0x0D, 0x07, []byte{0x01, target, level})
+}
+
+func ReportGetBoost(txID, target byte) [ReportSize]byte {
+	return BuildReport(txID, 0x03, 0x0D, 0x87, []byte{0x01, target, 0x00})
+}
+
+func ClampRPM(rpm int) int {
+	if rpm < MinFanRPM {
+		return MinFanRPM
+	}
+	if rpm > MaxFanRPM {
+		return MaxFanRPM
+	}
+	// Round to nearest 100 RPM
+	return ((rpm + 50) / 100) * 100
 }
 
 func PercentToLevel(pct int) uint8 {

@@ -283,6 +283,123 @@
     font-size: 13px;
     cursor: pointer;
   }
+  .tabs {
+    display: flex;
+    gap: 6px;
+    background: var(--bg);
+    padding: 4px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  .tab-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .tab-btn.active {
+    background: var(--panel-2);
+    border-color: var(--accent);
+    color: var(--text);
+  }
+  .hidden { display: none !important; }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+  }
+  @media (max-width: 820px) {
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  .stat-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .stat-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: var(--muted);
+  }
+  .stat-val {
+    font-size: 22px;
+    font-weight: 700;
+    margin-top: 4px;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
+  .seg-group {
+    display: inline-flex;
+    gap: 4px;
+    background: var(--bg);
+    padding: 3px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+  }
+  .seg-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    padding: 5px 11px;
+    border-radius: 5px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .seg-btn.active {
+    background: #0d3b4c;
+    border-color: var(--accent);
+    color: #c9f7ff;
+  }
+  .curve-wrap {
+    background: #07090d;
+    border: 1px solid #1e2636;
+    border-radius: 10px;
+    padding: 10px;
+  }
+  .curve-svg {
+    width: 100%;
+    height: 250px;
+    display: block;
+    touch-action: none;
+  }
+  .curve-pt {
+    cursor: grab;
+  }
+  .curve-pt:active { cursor: grabbing; }
+  .pt-table {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  .pt-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+    font-family: monospace;
+  }
+  .pt-chip input {
+    width: 52px;
+    padding: 2px 5px;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 12px;
+  }
+  .safety-note {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 8px;
+  }
 </style>
 </head>
 <body>
@@ -294,7 +411,11 @@
       <span>Razer Blade 14 (RZ09-0370) • Driver-Free HID</span>
     </div>
   </div>
-  <div class="profile-bar">
+  <div class="tabs">
+    <button class="tab-btn active" id="tabLighting">Keyboard &amp; Logo</button>
+    <button class="tab-btn" id="tabPerf">Performance &amp; Fans <span id="tabGpuBadge" style="color:var(--accent);font-family:monospace;margin-left:4px;"></span></button>
+  </div>
+  <div class="profile-bar" id="lightingProfileBar">
     <select id="profileSelect" title="Active profile"></select>
     <button id="btnNew">+ New</button>
     <button id="btnDup">Duplicate</button>
@@ -303,7 +424,7 @@
   </div>
 </header>
 
-<main>
+<main id="viewLighting">
   <div class="controls-grid">
     <div class="card">
       <div class="card-title">
@@ -381,6 +502,127 @@
       <span id="statusText">Loading hardware state...</span>
     </div>
     <div>Base color: <span id="baseColorBadge" style="font-family:monospace;">#000044</span> • Overrides: <span id="overrideCount">0</span></div>
+  </footer>
+</main>
+
+<main id="viewPerf" class="hidden">
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-label">NVIDIA GPU Temp</div>
+      <div class="stat-val" id="statGpuTemp" style="color:var(--accent);">-- °C</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">GPU Power</div>
+      <div class="stat-val" id="statGpuPower">-- W</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">GPU Load</div>
+      <div class="stat-val" id="statGpuUtil">--%</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">CPU Load</div>
+      <div class="stat-val" id="statCpuLoad">--%</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Active Fan State</div>
+      <div class="stat-val" id="statFanState" style="font-size:16px;color:var(--razer);">Auto</div>
+    </div>
+  </div>
+
+  <div class="controls-grid">
+    <div class="card">
+      <div class="card-title"><span>Performance Profile</span></div>
+      <div class="row">
+        <span style="min-width:84px;font-size:13px;">Power Mode</span>
+        <div class="seg-group" id="perfModeGroup">
+          <button class="seg-btn" data-perf="balanced">Balanced</button>
+          <button class="seg-btn" data-perf="custom">Custom Boost</button>
+        </div>
+      </div>
+      <div id="customBoostControls" style="margin-top:12px;">
+        <div class="row">
+          <span style="min-width:84px;font-size:13px;">CPU Boost</span>
+          <div class="seg-group" id="cpuBoostGroup">
+            <button class="seg-btn" data-cpu="0">Low</button>
+            <button class="seg-btn" data-cpu="1">Medium</button>
+            <button class="seg-btn" data-cpu="2">High</button>
+            <button class="seg-btn" data-cpu="3">Boost</button>
+          </div>
+        </div>
+        <div class="row">
+          <span style="min-width:84px;font-size:13px;">GPU Boost</span>
+          <div class="seg-group" id="gpuBoostGroup">
+            <button class="seg-btn" data-gpu="0">Low</button>
+            <button class="seg-btn" data-gpu="1">Medium</button>
+            <button class="seg-btn" data-gpu="2">High</button>
+          </div>
+        </div>
+      </div>
+      <div class="safety-note" id="perfModeHint">
+        Balanced mode supports Hardware Auto, Manual RPM, or GPU Temp Curve. Custom mode configures CPU/GPU boost with Hardware Auto fans.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Fan Control Mode</span></div>
+      <div class="row">
+        <div class="seg-group" id="fanModeGroup">
+          <button class="seg-btn" data-fan="auto">Hardware Auto</button>
+          <button class="seg-btn" data-fan="manual">Manual RPM</button>
+          <button class="seg-btn" data-fan="curve">GPU Temp Curve</button>
+        </div>
+      </div>
+      <div id="manualRpmPanel" class="hidden" style="margin-top:12px;">
+        <div class="row">
+          <span style="min-width:84px;font-size:13px;">Target RPM</span>
+          <input type="range" id="manualRpmSlider" min="3300" max="5400" step="100" value="4300" />
+          <span id="manualRpmVal" style="min-width:74px;text-align:right;font-family:monospace;">4300 RPM</span>
+        </div>
+        <div class="row">
+          <button class="pill" data-rpm="3300">Min (3300)</button>
+          <button class="pill" data-rpm="4300">Mid (4300)</button>
+          <button class="pill" data-rpm="5400">Max (5400)</button>
+        </div>
+      </div>
+      <div id="autoFanPanel" style="margin-top:10px;">
+        <div class="safety-note">EC firmware controls fan speed natively. Safe default for quiet desktop use.</div>
+      </div>
+      <div id="curveSummaryPanel" class="hidden" style="margin-top:10px;">
+        <div class="row">
+          <span style="font-size:13px;">Hardware Auto below</span>
+          <input type="number" id="autoBelowTemp" min="0" max="80" value="52" style="width:66px;padding:4px 8px;background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:6px;font-family:monospace;" />
+          <span style="font-size:13px;color:var(--muted);">°C (0 = always manual)</span>
+        </div>
+        <div class="row">
+          <span style="font-size:12px;color:var(--muted);">Presets:</span>
+          <button class="pill" data-curve-preset="quiet">Quiet</button>
+          <button class="pill" data-curve-preset="balanced">Balanced</button>
+          <button class="pill" data-curve-preset="cool">Aggressive Cool</button>
+        </div>
+      </div>
+      <div class="safety-note">
+        Fail-safe: Always reverts to Hardware Auto on app exit/sleep, and forces 5400 RPM max at ≥ 85 °C GPU temp.
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="curveEditorCard">
+    <div class="card-title">
+      <span>GPU Temperature → Fan RPM Curve (drag points to adjust)</span>
+      <span id="curveLiveNote" style="font-family:monospace;color:var(--accent);"></span>
+    </div>
+    <div class="curve-wrap">
+      <svg id="curveSvg" class="curve-svg" viewBox="0 0 760 250"></svg>
+    </div>
+    <div class="pt-table" id="curvePointsTable"></div>
+  </div>
+
+  <footer>
+    <div class="status-pill">
+      <span class="status-dot" id="perfStatusDot"></span>
+      <span id="perfStatusText">Fan controller ready</span>
+    </div>
+    <div>EC verified bounds: 3300–5400 RPM • 2s polling</div>
   </footer>
 </main>
 
@@ -952,6 +1194,396 @@ async function init() {
   } catch (err) {
     setStatus("Failed to load state: " + err.message, "err");
   }
+
+  initPerfTab();
+}
+
+// ============================================================
+// Performance & Fan Curve Tab
+// ============================================================
+const CURVE_PRESETS = {
+  quiet: {
+    autoBelowTempC: 58,
+    curve: [
+      { tempC: 60, rpm: 3300 },
+      { tempC: 70, rpm: 3800 },
+      { tempC: 78, rpm: 4500 },
+      { tempC: 84, rpm: 5400 }
+    ]
+  },
+  balanced: {
+    autoBelowTempC: 52,
+    curve: [
+      { tempC: 55, rpm: 3300 },
+      { tempC: 65, rpm: 4000 },
+      { tempC: 75, rpm: 4800 },
+      { tempC: 82, rpm: 5400 }
+    ]
+  },
+  cool: {
+    autoBelowTempC: 45,
+    curve: [
+      { tempC: 48, rpm: 3600 },
+      { tempC: 60, rpm: 4400 },
+      { tempC: 70, rpm: 5000 },
+      { tempC: 78, rpm: 5400 }
+    ]
+  }
+};
+
+let perfState = {
+  perf: null,
+  live: null,
+  draggingIdx: -1,
+  saveTimer: null
+};
+
+function setPerfStatus(text, kind = "ok") {
+  el("perfStatusText").textContent = text;
+  const dot = el("perfStatusDot");
+  dot.className = "status-dot" + (kind === "warn" ? " warn" : kind === "err" ? " err" : "");
+}
+
+function initPerfTab() {
+  const showTab = (which) => {
+    const isLight = which === "lighting";
+    el("viewLighting").classList.toggle("hidden", !isLight);
+    el("lightingProfileBar").classList.toggle("hidden", !isLight);
+    el("viewPerf").classList.toggle("hidden", isLight);
+    el("tabLighting").classList.toggle("active", isLight);
+    el("tabPerf").classList.toggle("active", !isLight);
+    if (isLight) renderKeyboard();
+    else renderPerfUI();
+  };
+  el("tabLighting").addEventListener("click", () => showTab("lighting"));
+  el("tabPerf").addEventListener("click", () => showTab("perf"));
+
+  document.querySelectorAll("#perfModeGroup .seg-btn").forEach(b => {
+    b.addEventListener("click", () => {
+      if (!perfState.perf) return;
+      perfState.perf.perfMode = b.dataset.perf;
+      if (perfState.perf.perfMode === "custom") {
+        perfState.perf.fanMode = "auto";
+      }
+      renderPerfUI();
+      savePerfNow();
+    });
+  });
+
+  document.querySelectorAll("#cpuBoostGroup .seg-btn").forEach(b => {
+    b.addEventListener("click", () => {
+      if (!perfState.perf) return;
+      perfState.perf.perfMode = "custom";
+      perfState.perf.fanMode = "auto";
+      perfState.perf.cpuBoost = parseInt(b.dataset.cpu, 10);
+      renderPerfUI();
+      savePerfNow();
+    });
+  });
+
+  document.querySelectorAll("#gpuBoostGroup .seg-btn").forEach(b => {
+    b.addEventListener("click", () => {
+      if (!perfState.perf) return;
+      perfState.perf.perfMode = "custom";
+      perfState.perf.fanMode = "auto";
+      perfState.perf.gpuBoost = parseInt(b.dataset.gpu, 10);
+      renderPerfUI();
+      savePerfNow();
+    });
+  });
+
+  document.querySelectorAll("#fanModeGroup .seg-btn").forEach(b => {
+    b.addEventListener("click", () => {
+      if (!perfState.perf) return;
+      perfState.perf.fanMode = b.dataset.fan;
+      if (b.dataset.fan !== "auto") {
+        perfState.perf.perfMode = "balanced";
+      }
+      renderPerfUI();
+      savePerfNow();
+    });
+  });
+
+  el("manualRpmSlider").addEventListener("input", (e) => {
+    if (!perfState.perf) return;
+    perfState.perf.manualRpm = parseInt(e.target.value, 10);
+    el("manualRpmVal").textContent = perfState.perf.manualRpm + " RPM";
+    schedulePerfSave();
+  });
+
+  document.querySelectorAll("[data-rpm]").forEach(b => {
+    b.addEventListener("click", () => {
+      if (!perfState.perf) return;
+      perfState.perf.manualRpm = parseInt(b.dataset.rpm, 10);
+      perfState.perf.fanMode = "manual";
+      perfState.perf.perfMode = "balanced";
+      renderPerfUI();
+      savePerfNow();
+    });
+  });
+
+  el("autoBelowTemp").addEventListener("change", (e) => {
+    if (!perfState.perf) return;
+    const v = Math.max(0, Math.min(80, parseInt(e.target.value, 10) || 0));
+    perfState.perf.autoBelowTempC = v;
+    renderPerfUI();
+    savePerfNow();
+  });
+
+  document.querySelectorAll("[data-curve-preset]").forEach(b => {
+    b.addEventListener("click", () => {
+      if (!perfState.perf) return;
+      const preset = CURVE_PRESETS[b.dataset.curvePreset];
+      if (!preset) return;
+      perfState.perf.autoBelowTempC = preset.autoBelowTempC;
+      perfState.perf.curve = preset.curve.map(pt => ({ ...pt }));
+      perfState.perf.fanMode = "curve";
+      perfState.perf.perfMode = "balanced";
+      renderPerfUI();
+      savePerfNow();
+    });
+  });
+
+  // Poll live telemetry every 2 seconds
+  pollPerfTelemetry();
+  setInterval(pollPerfTelemetry, 2000);
+}
+
+async function pollPerfTelemetry() {
+  try {
+    const res = await fetch("/api/perf");
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!perfState.perf) perfState.perf = data.perf;
+    perfState.live = data.live;
+    renderLiveStats();
+    if (!el("viewPerf").classList.contains("hidden") && perfState.draggingIdx < 0) {
+      renderCurveSVG();
+    }
+  } catch (_) {}
+}
+
+function schedulePerfSave() {
+  clearTimeout(perfState.saveTimer);
+  perfState.saveTimer = setTimeout(savePerfNow, 150);
+}
+
+async function savePerfNow() {
+  if (!perfState.perf) return;
+  setPerfStatus("Applying to Blade 14 EC...", "ok");
+  try {
+    const res = await fetch("/api/perf", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(perfState.perf)
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "failed");
+    perfState.perf = data.perf;
+    perfState.live = data.live;
+    renderPerfUI();
+    if (data.live && data.live.lastError) {
+      setPerfStatus("Saved (EC error: " + data.live.lastError + ")", "err");
+    } else {
+      setPerfStatus("Saved & applied to Blade 14 EC", "ok");
+    }
+  } catch (err) {
+    setPerfStatus("Error: " + err.message, "err");
+  }
+}
+
+function renderLiveStats() {
+  const live = perfState.live;
+  if (!live || !live.reading) return;
+  const r = live.reading;
+  if (r.gpuAvailable) {
+    el("statGpuTemp").textContent = r.gpuTempC + " °C";
+    el("statGpuPower").textContent = r.gpuPowerW.toFixed(1) + " W";
+    el("statGpuUtil").textContent = r.gpuUtilPct + "%";
+    el("tabGpuBadge").textContent = r.gpuTempC + "°C";
+  } else {
+    el("statGpuTemp").textContent = "Sleep";
+    el("statGpuPower").textContent = "-- W";
+    el("statGpuUtil").textContent = "--%";
+    el("tabGpuBadge").textContent = "";
+  }
+  el("statCpuLoad").textContent = r.cpuLoadPct + "%";
+
+  const fanEl = el("statFanState");
+  if (live.emergencyActive) {
+    fanEl.textContent = "MAX 5400 (≥85°C)";
+    fanEl.style.color = "var(--danger)";
+  } else if (live.effectiveFanMode === "manual") {
+    fanEl.textContent = "Manual " + live.targetRpm + " RPM";
+    fanEl.style.color = "var(--accent)";
+  } else {
+    fanEl.textContent = "Hardware Auto";
+    fanEl.style.color = "var(--razer)";
+  }
+}
+
+function renderPerfUI() {
+  renderLiveStats();
+  const p = perfState.perf;
+  if (!p) return;
+
+  document.querySelectorAll("#perfModeGroup .seg-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.perf === p.perfMode);
+  });
+  document.querySelectorAll("#cpuBoostGroup .seg-btn").forEach(b => {
+    b.classList.toggle("active", parseInt(b.dataset.cpu, 10) === p.cpuBoost);
+  });
+  document.querySelectorAll("#gpuBoostGroup .seg-btn").forEach(b => {
+    b.classList.toggle("active", parseInt(b.dataset.gpu, 10) === p.gpuBoost);
+  });
+  el("customBoostControls").style.opacity = p.perfMode === "custom" ? "1" : "0.45";
+
+  document.querySelectorAll("#fanModeGroup .seg-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.fan === p.fanMode);
+  });
+
+  el("autoFanPanel").classList.toggle("hidden", p.fanMode !== "auto");
+  el("manualRpmPanel").classList.toggle("hidden", p.fanMode !== "manual");
+  el("curveSummaryPanel").classList.toggle("hidden", p.fanMode !== "curve");
+  el("curveEditorCard").style.opacity = p.fanMode === "curve" ? "1" : "0.55";
+
+  el("manualRpmSlider").value = p.manualRpm;
+  el("manualRpmVal").textContent = p.manualRpm + " RPM";
+  el("autoBelowTemp").value = p.autoBelowTempC;
+
+  renderCurveSVG();
+  renderCurveTable();
+}
+
+function renderCurveTable() {
+  const p = perfState.perf;
+  const wrap = el("curvePointsTable");
+  wrap.innerHTML = "";
+  if (!p || !p.curve) return;
+  p.curve.forEach((pt, idx) => {
+    const chip = document.createElement("div");
+    chip.className = "pt-chip";
+    chip.innerHTML = `<span>P${idx + 1}:</span>
+      <input type="number" min="30" max="90" value="${pt.tempC}" data-pt-t="${idx}" />°C →
+      <input type="number" min="3300" max="5400" step="100" value="${pt.rpm}" data-pt-r="${idx}" />RPM`;
+    wrap.appendChild(chip);
+  });
+  wrap.querySelectorAll("input").forEach(inp => {
+    inp.addEventListener("change", () => {
+      if (inp.dataset.ptT !== undefined) {
+        const i = parseInt(inp.dataset.ptT, 10);
+        p.curve[i].tempC = Math.max(30, Math.min(90, parseInt(inp.value, 10) || 55));
+      } else if (inp.dataset.ptR !== undefined) {
+        const i = parseInt(inp.dataset.ptR, 10);
+        const r = Math.max(3300, Math.min(5400, parseInt(inp.value, 10) || 3300));
+        p.curve[i].rpm = Math.round(r / 100) * 100;
+      }
+      p.curve.sort((a, b) => a.tempC - b.tempC);
+      renderPerfUI();
+      savePerfNow();
+    });
+  });
+}
+
+function renderCurveSVG() {
+  const svg = el("curveSvg");
+  const p = perfState.perf;
+  if (!svg || !p || !p.curve) return;
+
+  const W = 760, H = 250;
+  const ML = 56, MR = 24, MT = 18, MB = 34;
+  const PW = W - ML - MR, PH = H - MT - MB;
+  const TMIN = 30, TMAX = 90;
+  const RMIN = 3300, RMAX = 5400;
+
+  const xOf = t => ML + ((t - TMIN) / (TMAX - TMIN)) * PW;
+  const yOf = r => MT + (1 - (r - RMIN) / (RMAX - RMIN)) * PH;
+  const tOf = x => Math.round(Math.max(TMIN, Math.min(TMAX, TMIN + ((x - ML) / PW) * (TMAX - TMIN))));
+  const rOf = y => {
+    const raw = RMIN + (1 - (y - MT) / PH) * (RMAX - RMIN);
+    return Math.max(RMIN, Math.min(RMAX, Math.round(raw / 100) * 100));
+  };
+
+  let html = "";
+  // Shaded Hardware Auto zone
+  if (p.autoBelowTempC > TMIN) {
+    const ax = xOf(Math.min(TMAX, p.autoBelowTempC));
+    html += `<rect x="${ML}" y="${MT}" width="${Math.max(0, ax - ML)}" height="${PH}" fill="#44d62c14" />`;
+    html += `<line x1="${ax}" y1="${MT}" x2="${ax}" y2="${MT + PH}" stroke="#44d62c88" stroke-dasharray="4 4" />`;
+    html += `<text x="${ML + 6}" y="${MT + 14}" fill="#44d62c" font-size="11">Hardware Auto (&lt;${p.autoBelowTempC}°C)</text>`;
+  }
+
+  // Emergency 85C line
+  const ex = xOf(85);
+  html += `<line x1="${ex}" y1="${MT}" x2="${ex}" y2="${MT + PH}" stroke="#ef444488" stroke-dasharray="3 3" />`;
+  html += `<text x="${ex - 4}" y="${MT + 14}" fill="#ef4444" font-size="10" text-anchor="end">85°C Max</text>`;
+
+  // Grid lines
+  for (let t = 30; t <= 90; t += 10) {
+    const x = xOf(t);
+    html += `<line x1="${x}" y1="${MT}" x2="${x}" y2="${MT + PH}" stroke="#1e2636" />`;
+    html += `<text x="${x}" y="${H - 12}" fill="#8b98ad" font-size="11" text-anchor="middle">${t}°C</text>`;
+  }
+  for (let r = 3300; r <= 5400; r += 300) {
+    const y = yOf(r);
+    html += `<line x1="${ML}" y1="${y}" x2="${ML + PW}" y2="${y}" stroke="#1e2636" />`;
+    html += `<text x="${ML - 8}" y="${y + 4}" fill="#8b98ad" font-size="11" text-anchor="end">${r}</text>`;
+  }
+
+  // Curve polyline (extend flat left/right)
+  const pts = p.curve;
+  const poly = [
+    `${xOf(TMIN)},${yOf(pts[0].rpm)}`,
+    ...pts.map(pt => `${xOf(pt.tempC)},${yOf(pt.rpm)}`),
+    `${xOf(TMAX)},${yOf(pts[pts.length - 1].rpm)}`
+  ].join(" ");
+  html += `<polyline points="${poly}" fill="none" stroke="#00e5ff" stroke-width="2.5" />`;
+
+  // Live GPU temp marker
+  if (perfState.live && perfState.live.reading && perfState.live.reading.gpuAvailable) {
+    const gt = perfState.live.reading.gpuTempC;
+    const gx = xOf(Math.max(TMIN, Math.min(TMAX, gt)));
+    html += `<line x1="${gx}" y1="${MT}" x2="${gx}" y2="${MT + PH}" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4 3" />`;
+    el("curveLiveNote").textContent = `Live GPU: ${gt}°C → ${perfState.live.effectiveFanMode === "manual" ? perfState.live.targetRpm + " RPM" : "Auto"}`;
+  }
+
+  // Draggable handles
+  pts.forEach((pt, idx) => {
+    const cx = xOf(pt.tempC), cy = yOf(pt.rpm);
+    html += `<circle class="curve-pt" data-idx="${idx}" cx="${cx}" cy="${cy}" r="7" fill="#0c0f14" stroke="#00e5ff" stroke-width="2.5" />`;
+    html += `<text x="${cx}" y="${cy - 11}" fill="#e6edf7" font-size="10" text-anchor="middle" pointer-events="none">${pt.tempC}°C / ${pt.rpm}</text>`;
+  });
+
+  svg.innerHTML = html;
+
+  svg.querySelectorAll(".curve-pt").forEach(c => {
+    c.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      perfState.draggingIdx = parseInt(c.dataset.idx, 10);
+      svg.setPointerCapture(e.pointerId);
+    });
+  });
+
+  svg.onpointermove = (e) => {
+    if (perfState.draggingIdx < 0) return;
+    const rect = svg.getBoundingClientRect();
+    const sx = ((e.clientX - rect.left) / rect.width) * W;
+    const sy = ((e.clientY - rect.top) / rect.height) * H;
+    const idx = perfState.draggingIdx;
+    let newT = tOf(sx);
+    if (idx > 0) newT = Math.max(p.curve[idx - 1].tempC + 2, newT);
+    if (idx < p.curve.length - 1) newT = Math.min(p.curve[idx + 1].tempC - 2, newT);
+    p.curve[idx].tempC = newT;
+    p.curve[idx].rpm = rOf(sy);
+    renderCurveSVG();
+    renderCurveTable();
+  };
+
+  svg.onpointerup = () => {
+    if (perfState.draggingIdx < 0) return;
+    perfState.draggingIdx = -1;
+    savePerfNow();
+  };
 }
 
 init();

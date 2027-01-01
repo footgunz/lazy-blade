@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 )
@@ -13,7 +14,29 @@ import (
 const (
 	RefreshSmart  = "smart"
 	RefreshAlways = "always"
+
+	PerfBalanced = "balanced"
+	PerfCustom   = "custom"
+
+	FanAuto   = "auto"
+	FanManual = "manual"
+	FanCurve  = "curve"
 )
+
+type CurvePoint struct {
+	TempC int `json:"tempC"`
+	RPM   int `json:"rpm"`
+}
+
+type PerfConfig struct {
+	PerfMode       string       `json:"perfMode"`       // "balanced" | "custom"
+	CPUBoost       int          `json:"cpuBoost"`       // 0..3
+	GPUBoost       int          `json:"gpuBoost"`       // 0..2
+	FanMode        string       `json:"fanMode"`        // "auto" | "manual" | "curve"
+	ManualRPM      int          `json:"manualRpm"`      // 3300..5400
+	AutoBelowTempC int          `json:"autoBelowTempC"` // 0 = disabled; below this temp use hardware Auto
+	Curve          []CurvePoint `json:"curve"`
+}
 
 type Profile struct {
 	ID         string            `json:"id"`
@@ -25,9 +48,10 @@ type Profile struct {
 }
 
 type Config struct {
-	ActiveProfileID string    `json:"activeProfileId"`
-	RefreshMode     string    `json:"refreshMode"` // "smart" or "always"
-	Profiles        []Profile `json:"profiles"`
+	ActiveProfileID string     `json:"activeProfileId"`
+	RefreshMode     string     `json:"refreshMode"` // "smart" or "always"
+	Profiles        []Profile  `json:"profiles"`
+	Perf            PerfConfig `json:"perf"`
 }
 
 type Store struct {
@@ -45,10 +69,28 @@ func DefaultPath() string {
 	return filepath.Join(appData, "lazy-blade", "config.json")
 }
 
+func DefaultPerfConfig() PerfConfig {
+	return PerfConfig{
+		PerfMode:       PerfBalanced,
+		CPUBoost:       1, // Medium
+		GPUBoost:       1, // Medium
+		FanMode:        FanAuto,
+		ManualRPM:      4300,
+		AutoBelowTempC: 52,
+		Curve: []CurvePoint{
+			{TempC: 55, RPM: 3300},
+			{TempC: 65, RPM: 4000},
+			{TempC: 75, RPM: 4800},
+			{TempC: 82, RPM: 5400},
+		},
+	}
+}
+
 func DefaultConfig() Config {
 	return Config{
 		ActiveProfileID: "default",
 		RefreshMode:     RefreshSmart,
+		Perf:            DefaultPerfConfig(),
 		Profiles: []Profile{
 			{
 				ID:        "default",
@@ -142,12 +184,73 @@ func normalize(c *Config) {
 	if !foundActive {
 		c.ActiveProfileID = c.Profiles[0].ID
 	}
+	normalizePerf(&c.Perf)
+}
+
+func normalizePerf(p *PerfConfig) {
+	if p.PerfMode != PerfBalanced && p.PerfMode != PerfCustom {
+		p.PerfMode = PerfBalanced
+	}
+	if p.CPUBoost < 0 {
+		p.CPUBoost = 0
+	}
+	if p.CPUBoost > 3 {
+		p.CPUBoost = 3
+	}
+	if p.GPUBoost < 0 {
+		p.GPUBoost = 0
+	}
+	if p.GPUBoost > 2 {
+		p.GPUBoost = 2
+	}
+	if p.FanMode != FanAuto && p.FanMode != FanManual && p.FanMode != FanCurve {
+		p.FanMode = FanAuto
+	}
+	if p.ManualRPM < 3300 {
+		p.ManualRPM = 3300
+	}
+	if p.ManualRPM > 5400 {
+		p.ManualRPM = 5400
+	}
+	p.ManualRPM = ((p.ManualRPM + 50) / 100) * 100
+	if p.AutoBelowTempC < 0 {
+		p.AutoBelowTempC = 0
+	}
+	if p.AutoBelowTempC > 80 {
+		p.AutoBelowTempC = 80
+	}
+	if len(p.Curve) < 2 {
+		p.Curve = DefaultPerfConfig().Curve
+	}
+	for i := range p.Curve {
+		if p.Curve[i].TempC < 30 {
+			p.Curve[i].TempC = 30
+		}
+		if p.Curve[i].TempC > 95 {
+			p.Curve[i].TempC = 95
+		}
+		if p.Curve[i].RPM < 3300 {
+			p.Curve[i].RPM = 3300
+		}
+		if p.Curve[i].RPM > 5400 {
+			p.Curve[i].RPM = 5400
+		}
+		p.Curve[i].RPM = ((p.Curve[i].RPM + 50) / 100) * 100
+	}
+	sort.Slice(p.Curve, func(i, j int) bool {
+		return p.Curve[i].TempC < p.Curve[j].TempC
+	})
 }
 
 func cloneConfig(c Config) Config {
+	curveCopy := make([]CurvePoint, len(c.Perf.Curve))
+	copy(curveCopy, c.Perf.Curve)
+	perfCopy := c.Perf
+	perfCopy.Curve = curveCopy
 	out := Config{
 		ActiveProfileID: c.ActiveProfileID,
 		RefreshMode:     c.RefreshMode,
+		Perf:            perfCopy,
 		Profiles:        make([]Profile, len(c.Profiles)),
 	}
 	for i, p := range c.Profiles {

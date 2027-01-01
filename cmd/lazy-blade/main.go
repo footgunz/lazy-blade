@@ -14,8 +14,10 @@ import (
 	"unsafe"
 
 	"lazy-blade/internal/config"
+	"lazy-blade/internal/fanctrl"
 	"lazy-blade/internal/hid"
 	"lazy-blade/internal/keymap"
+	"lazy-blade/internal/sensors"
 	"lazy-blade/internal/tray"
 	"lazy-blade/internal/watcher"
 	"lazy-blade/internal/webui"
@@ -44,14 +46,16 @@ func usage() {
 	fmt.Print(`lazy-blade — lightweight Razer Blade 14 (RZ09-0370) keyboard & lid logo controller
 
 Usage:
-  lazy-blade [--config path]              Run system tray daemon + smart wake watcher
-  lazy-blade ui [--port 0] [--no-tray]    Open visual Blade 14 keyboard editor
-  lazy-blade apply [profile]              Apply active or named profile once and exit
-  lazy-blade brightness <0-100>           Set keyboard brightness (%) and save to active profile
-  lazy-blade logo <on|off>                Set lid logo state and save to active profile
-  lazy-blade status                       Show live hardware & config status
+  lazy-blade [--config path]              Run system tray daemon + wake & fan watchers
+  lazy-blade ui [--port 0] [--no-tray]    Open visual Blade 14 lighting & fan editor
+  lazy-blade apply [profile]              Apply active or named lighting profile once
+  lazy-blade brightness <0-100>           Set keyboard brightness (%) and save
+  lazy-blade logo <on|off>                Set lid logo state and save
+  lazy-blade fan <auto|curve|3300-5400>   Set fan mode or manual RPM (3300..5400)
+  lazy-blade perf <balanced|custom> [--cpu low|med|high|boost] [--gpu low|med|high]
+  lazy-blade status                       Show live hardware, fan, GPU temp & config status
   lazy-blade autostart <on|off>           Enable or disable Windows login autostart
-  lazy-blade profiles                     List saved profiles
+  lazy-blade profiles                     List saved lighting profiles
 `)
 }
 
@@ -177,11 +181,109 @@ func main() {
 		}
 		fmt.Printf("Lid logo set to %s\n", map[bool]string{true: "ON", false: "OFF"}[on])
 
+	case "fan":
+		if len(subArgs) != 1 {
+			log.Fatalf("usage: lazy-blade fan <auto|curve|3300-5400>")
+		}
+		arg := strings.ToLower(subArgs[0])
+		switch arg {
+		case "auto":
+			_, err := store.Update(func(c *config.Config) error {
+				c.Perf.FanMode = config.FanAuto
+				return nil
+			})
+			if err != nil {
+				log.Fatalf("save config: %v", err)
+			}
+			if err := ctrl.SetBalancedAuto(); err != nil {
+				log.Fatalf("set auto fan failed: %v", err)
+			}
+			fmt.Println("Fan set to Hardware Auto (Balanced)")
+		case "curve":
+			_, err := store.Update(func(c *config.Config) error {
+				c.Perf.PerfMode = config.PerfBalanced
+				c.Perf.FanMode = config.FanCurve
+				return nil
+			})
+			if err != nil {
+				log.Fatalf("save config: %v", err)
+			}
+			fmt.Println("Fan mode saved as GPU Temp Curve (active while lazy-blade tray daemon runs)")
+		default:
+			rpm, err := strconv.Atoi(arg)
+			if err != nil || rpm < hid.MinFanRPM || rpm > hid.MaxFanRPM {
+				log.Fatalf("RPM must be between %d and %d (or 'auto' / 'curve')", hid.MinFanRPM, hid.MaxFanRPM)
+			}
+			clamped := hid.ClampRPM(rpm)
+			_, err = store.Update(func(c *config.Config) error {
+				c.Perf.PerfMode = config.PerfBalanced
+				c.Perf.FanMode = config.FanManual
+				c.Perf.ManualRPM = clamped
+				return nil
+			})
+			if err != nil {
+				log.Fatalf("save config: %v", err)
+			}
+			actual, err := ctrl.SetBalancedManualRPM(clamped)
+			if err != nil {
+				log.Fatalf("set manual RPM failed: %v", err)
+			}
+			fmt.Printf("Fan set to Manual %d RPM (Balanced)\n", actual)
+		}
+
+	case "perf":
+		if len(subArgs) < 1 {
+			log.Fatalf("usage: lazy-blade perf <balanced|custom> [--cpu low|med|high|boost] [--gpu low|med|high]")
+		}
+		mode := strings.ToLower(subArgs[0])
+		fs := flag.NewFlagSet("perf", flag.ExitOnError)
+		cpuStr := fs.String("cpu", "", "CPU boost: low, med, high, boost")
+		gpuStr := fs.String("gpu", "", "GPU boost: low, med, high")
+		_ = fs.Parse(subArgs[1:])
+
+		cfg, err := store.Update(func(c *config.Config) error {
+			switch mode {
+			case "balanced":
+				c.Perf.PerfMode = config.PerfBalanced
+			case "custom":
+				c.Perf.PerfMode = config.PerfCustom
+				c.Perf.FanMode = config.FanAuto
+			default:
+				return fmt.Errorf("mode must be 'balanced' or 'custom'")
+			}
+			if *cpuStr != "" {
+				c.Perf.CPUBoost = parseBoost(*cpuStr, true)
+			}
+			if *gpuStr != "" {
+				c.Perf.GPUBoost = parseBoost(*gpuStr, false)
+			}
+			return nil
+		})
+		if err != nil {
+			log.Fatalf("perf update failed: %v", err)
+		}
+		if cfg.Perf.PerfMode == config.PerfCustom {
+			if err := ctrl.SetCustomBoost(uint8(cfg.Perf.CPUBoost), uint8(cfg.Perf.GPUBoost)); err != nil {
+				log.Fatalf("set custom boost failed: %v", err)
+			}
+			fmt.Printf("Performance set to Custom (CPU=%d, GPU=%d, Fan=Auto)\n", cfg.Perf.CPUBoost, cfg.Perf.GPUBoost)
+		} else {
+			if err := ctrl.SetBalancedAuto(); err != nil {
+				log.Fatalf("set balanced failed: %v", err)
+			}
+			fmt.Println("Performance set to Balanced (Fan=Auto)")
+		}
+
 	case "status":
 		st, err := ctrl.QueryStatus()
 		if err != nil {
 			log.Fatalf("query status failed: %v", err)
 		}
+		pst, _ := ctrl.QueryPerfStatus()
+		sr := sensors.NewReader()
+		rd := sr.Read()
+		sr.Close()
+
 		prof := store.ActiveProfile()
 		cfg := store.Get()
 		fmt.Printf("Device       : %s\n", st.DevicePath)
@@ -189,9 +291,17 @@ func main() {
 		fmt.Printf("Backlight    : awake=%v brightness=%d%% (raw 0x%02X, status 0x%02X)\n",
 			st.BacklightAwake, st.BrightnessPct, st.Brightness, st.BrightnessStatus)
 		fmt.Printf("Lid Logo     : on=%v (effect 0x%02X)\n", st.LogoOn, st.LogoEffect)
+		fmt.Printf("EC Perf/Fan  : mode=%s fanManual=%v targetRPM=%d (bounds %d-%d) cpuBoost=%d gpuBoost=%d\n",
+			map[uint8]string{0: "Balanced", 4: "Custom"}[pst.PerfMode],
+			pst.FanManual, pst.FanRPM, pst.MinRPM, pst.MaxRPM, pst.CPUBoost, pst.GPUBoost)
+		if rd.GPUAvailable {
+			fmt.Printf("NVIDIA GPU   : %d C | %.1f W | %d%% util\n", rd.GPUTempC, rd.GPUPowerW, rd.GPUUtilPct)
+		} else {
+			fmt.Printf("NVIDIA GPU   : unavailable (asleep or no NVML)\n")
+		}
 		fmt.Printf("Active Prof  : %s (%s) — base=%s, overrides=%d\n",
 			prof.Name, prof.ID, prof.BaseColor, len(prof.Keys))
-		fmt.Printf("Refresh Mode : %s\n", cfg.RefreshMode)
+		fmt.Printf("Refresh Mode : %s | Fan Policy: %s\n", cfg.RefreshMode, cfg.Perf.FanMode)
 		fmt.Printf("Autostart    : %v\n", config.IsAutostartEnabled())
 		fmt.Printf("Config File  : %s\n", store.Path())
 
@@ -225,12 +335,35 @@ func main() {
 	}
 }
 
+func parseBoost(s string, isCPU bool) int {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "0", "low":
+		return 0
+	case "1", "med", "medium":
+		return 1
+	case "2", "high":
+		return 2
+	case "3", "boost":
+		if isCPU {
+			return 3
+		}
+		return 2
+	default:
+		log.Fatalf("invalid boost level %q", s)
+		return 1
+	}
+}
+
 func runForegroundUI(ctrl *hid.Controller, store *config.Store, port int) {
 	w := watcher.New(ctrl, store)
 	w.Start()
 	defer w.Stop()
 
-	ui := webui.New(ctrl, store, w)
+	fanMgr := fanctrl.New(ctrl, store)
+	fanMgr.Start()
+	defer fanMgr.Stop()
+
+	ui := webui.New(ctrl, store, w, fanMgr)
 	url, err := ui.EnsureStarted(port)
 	if err != nil {
 		log.Fatalf("start web UI: %v", err)
@@ -256,7 +389,11 @@ func runTray(ctrl *hid.Controller, store *config.Store, openUIImmediately bool, 
 	w.Start()
 	defer w.Stop()
 
-	ui := webui.New(ctrl, store, w)
+	fanMgr := fanctrl.New(ctrl, store)
+	fanMgr.Start()
+	defer fanMgr.Stop()
+
+	ui := webui.New(ctrl, store, w, fanMgr)
 	defer ui.Stop()
 
 	openEditor := func() {
@@ -314,8 +451,10 @@ func runTray(ctrl *hid.Controller, store *config.Store, openUIImmediately bool, 
 		},
 		OnPowerResume: func() {
 			w.TriggerWake()
+			fanMgr.TriggerWake()
 		},
 		OnQuit: func() {
+			fanMgr.Stop()
 			w.Stop()
 			ui.Stop()
 		},

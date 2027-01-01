@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"lazy-blade/internal/config"
+	"lazy-blade/internal/fanctrl"
 	"lazy-blade/internal/hid"
 	"lazy-blade/internal/keymap"
 	"lazy-blade/internal/watcher"
@@ -25,16 +26,18 @@ type Server struct {
 	ctrl    *hid.Controller
 	store   *config.Store
 	watcher *watcher.Watcher
+	fanMgr  *fanctrl.Manager
 
 	srv  *http.Server
 	addr string
 }
 
-func New(ctrl *hid.Controller, store *config.Store, w *watcher.Watcher) *Server {
+func New(ctrl *hid.Controller, store *config.Store, w *watcher.Watcher, f *fanctrl.Manager) *Server {
 	return &Server{
 		ctrl:    ctrl,
 		store:   store,
 		watcher: w,
+		fanMgr:  f,
 	}
 }
 
@@ -61,6 +64,7 @@ func (s *Server) EnsureStarted(port int) (string, error) {
 	mux.HandleFunc("/api/profile/delete", s.handleProfileDelete)
 	mux.HandleFunc("/api/settings", s.handleSettings)
 	mux.HandleFunc("/api/apply", s.handleApply)
+	mux.HandleFunc("/api/perf", s.handlePerf)
 
 	s.addr = ln.Addr().String()
 	s.srv = &http.Server{
@@ -352,4 +356,49 @@ func (s *Server) handleApply(w http.ResponseWriter, r *http.Request) {
 		"ok":             true,
 		"backlightAwake": res.BacklightAwake,
 	})
+}
+
+func (s *Server) handlePerf(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		var live fanctrl.Status
+		if s.fanMgr != nil {
+			live = s.fanMgr.Snapshot()
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"perf": s.store.Get().Perf,
+			"live": live,
+		})
+
+	case http.MethodPut, http.MethodPost:
+		var nextPerf config.PerfConfig
+		if err := json.NewDecoder(r.Body).Decode(&nextPerf); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		cfg, err := s.store.Update(func(c *config.Config) error {
+			c.Perf = nextPerf
+			return nil
+		})
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		if s.fanMgr != nil {
+			s.fanMgr.TriggerApply()
+			// Give control loop a brief moment to apply immediately for crisp UI feedback
+			time.Sleep(80 * time.Millisecond)
+		}
+		var live fanctrl.Status
+		if s.fanMgr != nil {
+			live = s.fanMgr.Snapshot()
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"perf": cfg.Perf,
+			"live": live,
+		})
+
+	default:
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	}
 }

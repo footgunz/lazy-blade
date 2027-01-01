@@ -127,7 +127,43 @@ Synapse always sends **two** sequential commands (each followed by `GET_REPORT`)
 
 ---
 
-## 4. Blade 14 (`RZ09-0370`) 6×16 Physical LED Matrix Mask
+## 4. Verified Performance & Fan Control Commands (`class = 0x0D` on `MI_02`)
+
+Captured from Razer Synapse Performance tab and physically verified on `RZ09-0370` (BIOS `1.06`) via `scripts/probe-fan.ps1`.
+
+### 4.1 Power / Performance Mode & Fan Auto/Manual (`0x0D 0x02` SET / `0x0D 0x82` GET)
+- **Header:** `data_size = 0x04`, `command_class = 0x0D`, `command_id = 0x02` (SET) / `0x82` (GET)
+- **Args (`4` bytes):** `[0x01, zone, perf_mode, fan_manual]`
+  - `zone`: `0x01` (Zone 1) and `0x02` (Zone 2) — send to **both** zones.
+  - `perf_mode`:
+    - `0x00` = **Balanced**
+    - `0x04` = **Custom**
+  - `fan_manual`:
+    - `0x00` = **Auto** (hardware EC curve)
+    - `0x01` = **Manual** (verified physically in Balanced mode `0x00`)
+
+### 4.2 Manual Fan RPM (`0x0D 0x01` SET / `0x0D 0x81` GET)
+- **Header:** `data_size = 0x03`, `command_class = 0x0D`, `command_id = 0x01` (SET) / `0x81` (GET)
+- **Args (`3` bytes):** `[0x01, zone, rpm_div_100]`
+  - `zone`: `0x01` and `0x02`
+  - `rpm_div_100`: Target RPM divided by 100 (e.g., `0x21` = `3300 RPM`, `0x2B` = `4300 RPM`, `0x36` = `5400 RPM`).
+  - Physically verified: setting `Balanced + Manual` (`[01, zone, 00, 01]`) + `0x36` (`5400 RPM`) audibly ramps fans to max within ~8–12 s and reverts cleanly when `fan_manual` is set back to `0x00`.
+
+### 4.3 Hardware Fan RPM Bounds (`0x0D 0x83` GET)
+- **Header:** `data_size = 0x0C`, `command_class = 0x0D`, `command_id = 0x83`
+- **Observed EC Responses:**
+  - Balanced (`0x00`): `00 00 00 00 00 00 21 21 2b 36 36 36` → Min `3300`, Mid `4300`, Max `5400` RPM
+  - Custom (`0x04`): `00 00 64 01 90 00 23 23 2c 36 36 36` → Min `3500`, Mid `4400`, Max `5400` RPM
+
+### 4.4 CPU & GPU Boost Levels (`0x0D 0x07` SET / `0x0D 0x87` GET)
+- **Header:** `data_size = 0x03`, `command_class = 0x0D`, `command_id = 0x07` (SET) / `0x87` (GET)
+- **Args (`3` bytes):** `[0x01, target, level]`
+  - `target = 0x01` (**CPU**): `0x00` Low, `0x01` Medium, `0x02` High, `0x03` Boost
+  - `target = 0x02` (**GPU**): `0x00` Low, `0x01` Medium, `0x02` High
+
+---
+
+## 5. Blade 14 (`RZ09-0370`) 6×16 Physical LED Matrix Mask
 
 Extracted directly from Synapse's full-keyboard green fill in Capture 2 (78 active LED positions; `.` = no LED at that matrix coordinate):
 

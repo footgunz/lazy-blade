@@ -64,6 +64,16 @@ type DeviceStatus struct {
 	LogoEffect       uint8  `json:"logoEffect"`
 }
 
+type PerfStatus struct {
+	PerfMode  uint8 `json:"perfMode"` // 0=Balanced, 4=Custom
+	FanManual bool  `json:"fanManual"`
+	FanRPM    int   `json:"fanRpm"`
+	MinRPM    int   `json:"minRpm"`
+	MaxRPM    int   `json:"maxRpm"`
+	CPUBoost  uint8 `json:"cpuBoost"` // 0..3
+	GPUBoost  uint8 `json:"gpuBoost"` // 0..2
+}
+
 type ApplyResult struct {
 	BrightnessStatus uint8
 	BacklightAwake   bool
@@ -368,4 +378,122 @@ func (c *Controller) Apply(matrix keymap.Matrix, brightness uint8, logoOn bool) 
 	}
 
 	return res, nil
+}
+
+// QueryPerfStatus reads performance mode, manual fan flag, target RPM, RPM bounds, and CPU/GPU boost.
+func (c *Controller) QueryPerfStatus() (PerfStatus, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	h, _, err := openMI02()
+	if err != nil {
+		return PerfStatus{}, err
+	}
+	defer closeHandle(h)
+
+	st := PerfStatus{MinRPM: MinFanRPM, MaxRPM: MaxFanRPM}
+	if resp, err := sendAndRead(h, ReportGetPowerMode(c.nextTx(), 0x01)); err == nil && resp[1+0] == StatusSuccess {
+		st.PerfMode = resp[1+10]
+		st.FanManual = resp[1+11] != 0
+	}
+	if resp, err := sendAndRead(h, ReportGetFanRPM(c.nextTx(), 0x01)); err == nil && resp[1+0] == StatusSuccess {
+		st.FanRPM = int(resp[1+10]) * 100
+	}
+	if resp, err := sendAndRead(h, ReportGetFanLimits(c.nextTx())); err == nil && resp[1+0] == StatusSuccess {
+		if resp[1+14] >= 20 && resp[1+14] <= 60 {
+			st.MinRPM = int(resp[1+14]) * 100
+		}
+		if resp[1+17] >= 30 && resp[1+17] <= 70 {
+			st.MaxRPM = int(resp[1+17]) * 100
+		}
+	}
+	if resp, err := sendAndRead(h, ReportGetBoost(c.nextTx(), BoostTargetCPU)); err == nil && resp[1+0] == StatusSuccess {
+		st.CPUBoost = resp[1+10]
+	}
+	if resp, err := sendAndRead(h, ReportGetBoost(c.nextTx(), BoostTargetGPU)); err == nil && resp[1+0] == StatusSuccess {
+		st.GPUBoost = resp[1+10]
+	}
+	return st, nil
+}
+
+// SetBalancedAuto puts both fan zones into Balanced mode with hardware Auto fan control.
+func (c *Controller) SetBalancedAuto() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	h, _, err := openMI02()
+	if err != nil {
+		return err
+	}
+	defer closeHandle(h)
+
+	if _, err := sendAndRead(h, ReportSetPowerMode(c.nextTx(), 0x01, PerfModeBalanced, FanAuto)); err != nil {
+		return err
+	}
+	if _, err := sendAndRead(h, ReportSetPowerMode(c.nextTx(), 0x02, PerfModeBalanced, FanAuto)); err != nil {
+		return err
+	}
+	return nil
+}
+
+// SetBalancedManualRPM puts both zones into Balanced + Manual mode and sets target RPM (3300..5400).
+func (c *Controller) SetBalancedManualRPM(rpm int) (int, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	clamped := ClampRPM(rpm)
+	val := byte(clamped / 100)
+
+	h, _, err := openMI02()
+	if err != nil {
+		return 0, err
+	}
+	defer closeHandle(h)
+
+	if _, err := sendAndRead(h, ReportSetPowerMode(c.nextTx(), 0x01, PerfModeBalanced, FanManual)); err != nil {
+		return 0, err
+	}
+	if _, err := sendAndRead(h, ReportSetPowerMode(c.nextTx(), 0x02, PerfModeBalanced, FanManual)); err != nil {
+		return 0, err
+	}
+	if _, err := sendAndRead(h, ReportSetFanRPM(c.nextTx(), 0x01, val)); err != nil {
+		return 0, err
+	}
+	if _, err := sendAndRead(h, ReportSetFanRPM(c.nextTx(), 0x02, val)); err != nil {
+		return 0, err
+	}
+	return clamped, nil
+}
+
+// SetCustomBoost activates Custom performance mode (Auto fan) and configures CPU (0..3) and GPU (0..2) boost.
+func (c *Controller) SetCustomBoost(cpuLevel, gpuLevel uint8) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if cpuLevel > 3 {
+		cpuLevel = 3
+	}
+	if gpuLevel > 2 {
+		gpuLevel = 2
+	}
+
+	h, _, err := openMI02()
+	if err != nil {
+		return err
+	}
+	defer closeHandle(h)
+
+	if _, err := sendAndRead(h, ReportSetPowerMode(c.nextTx(), 0x01, PerfModeCustom, FanAuto)); err != nil {
+		return err
+	}
+	if _, err := sendAndRead(h, ReportSetPowerMode(c.nextTx(), 0x02, PerfModeCustom, FanAuto)); err != nil {
+		return err
+	}
+	if _, err := sendAndRead(h, ReportSetBoost(c.nextTx(), BoostTargetCPU, cpuLevel)); err != nil {
+		return err
+	}
+	if _, err := sendAndRead(h, ReportSetBoost(c.nextTx(), BoostTargetGPU, gpuLevel)); err != nil {
+		return err
+	}
+	return nil
 }
