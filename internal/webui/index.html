@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>lazy-blade — Razer Blade 14 Lighting</title>
+<style>
+  :root {
+    --bg: #0c0f14;
+    --panel: #141922;
+    --panel-2: #1a212e;
+    --border: #263042;
+    --text: #e6edf7;
+    --muted: #8b98ad;
+    --accent: #00e5ff;
+    --razer: #44d62c;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; user-select: none; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 20px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--razer);
+    box-shadow: 0 0 10px var(--razer);
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+  }
+  .brand span {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .profile-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  select, input[type="text"], button {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+    outline: none;
+  }
+  select:focus, input[type="text"]:focus {
+    border-color: var(--accent);
+  }
+  button {
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, transform 0.06s;
+  }
+  button:hover {
+    background: #232d3f;
+    border-color: #3a4a66;
+  }
+  button:active { transform: translateY(1px); }
+  button.primary {
+    background: #0d3b4c;
+    border-color: var(--accent);
+    color: #c9f7ff;
+  }
+  button.primary:hover { background: #135066; }
+  button.active-toggle {
+    background: #14361a;
+    border-color: var(--razer);
+    color: #b7f7ad;
+  }
+  button.danger:hover {
+    background: #3d1419;
+    border-color: var(--danger);
+    color: #fecaca;
+  }
+  main {
+    flex: 1;
+    padding: 18px 20px 24px;
+    max-width: 1080px;
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .controls-grid {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 14px;
+  }
+  @media (max-width: 820px) {
+    .controls-grid { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .card-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.9px;
+    color: var(--muted);
+    margin: 0 0 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .row + .row { margin-top: 10px; }
+  input[type="color"] {
+    width: 40px;
+    height: 32px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: transparent;
+    padding: 2px;
+    cursor: pointer;
+  }
+  input[type="range"] {
+    flex: 1;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .swatches {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .swatch {
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    border: 1px solid rgba(255,255,255,0.22);
+    cursor: pointer;
+    padding: 0;
+  }
+  .swatch:hover { transform: scale(1.12); }
+  .pill-bar {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .pill {
+    padding: 4px 9px;
+    font-size: 12px;
+    border-radius: 999px;
+  }
+
+  /* Keyboard deck */
+  .deck-wrap {
+    background: linear-gradient(180deg, #10141c 0%, #0a0d12 100%);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    position: relative;
+    overflow-x: auto;
+  }
+  .keyboard {
+    position: relative;
+    width: 960px;
+    height: 378px;
+    margin: 0 auto;
+    background: #07090d;
+    border-radius: 10px;
+    border: 1px solid #1e2636;
+    box-shadow: inset 0 2px 14px rgba(0,0,0,0.85);
+  }
+  .key {
+    position: absolute;
+    border-radius: 6px;
+    background: #141922;
+    border: 1.5px solid #283244;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.08s, box-shadow 0.08s;
+  }
+  .key:hover {
+    border-color: #6b7f9e;
+    z-index: 2;
+  }
+  .key.selected {
+    border-color: #ffffff !important;
+    box-shadow: 0 0 0 2px rgba(255,255,255,0.65), inset 0 0 12px rgba(255,255,255,0.18) !important;
+    z-index: 3;
+  }
+  .key.override::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.55);
+  }
+  .key.spacebar {
+    background: #0f131a;
+    border: 1px dashed #242d3d;
+    color: #465266;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: default;
+  }
+  .marquee {
+    position: absolute;
+    border: 1.5px dashed var(--accent);
+    background: rgba(0, 229, 255, 0.14);
+    pointer-events: none;
+    z-index: 10;
+    display: none;
+  }
+  footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--muted);
+    padding: 0 2px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--razer);
+  }
+  .status-dot.warn { background: #f59e0b; }
+  .status-dot.err  { background: var(--danger); }
+  .kbd-hint {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  label.check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="brand-dot" id="headerDot"></div>
+    <div>
+      <h1>lazy-blade</h1>
+      <span>Razer Blade 14 (RZ09-0370) • Driver-Free HID</span>
+    </div>
+  </div>
+  <div class="profile-bar">
+    <select id="profileSelect" title="Active profile"></select>
+    <button id="btnNew">+ New</button>
+    <button id="btnDup">Duplicate</button>
+    <button id="btnRename">Rename</button>
+    <button id="btnDelete" class="danger">Delete</button>
+  </div>
+</header>
+
+<main>
+  <div class="controls-grid">
+    <div class="card">
+      <div class="card-title">
+        <span>Color &amp; Brush</span>
+        <span id="selCount">0 keys selected</span>
+      </div>
+      <div class="row">
+        <input type="color" id="colorPicker" value="#00ffff" title="Pick color" />
+        <input type="text" id="hexInput" value="#00ffff" style="width:92px;font-family:monospace;" maxlength="7" />
+        <button id="btnApplySel" class="primary">Apply to Selected</button>
+        <button id="btnSetBase">Set as Base Color</button>
+        <button id="btnClearSel" title="Reset selected keys to base color">Reset to Base</button>
+      </div>
+      <div class="row">
+        <div class="swatches" id="swatches"></div>
+      </div>
+      <div class="row">
+        <button id="btnPaintMode" title="Click or drag directly over keys to paint them">Paint Brush: Off</button>
+        <span class="kbd-hint">Tip: Drag across keys to marquee-select, or toggle Paint Brush to paint on drag.</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Hardware &amp; Power</span>
+        <button id="btnReapply" class="pill">Re-apply Now</button>
+      </div>
+      <div class="row">
+        <span style="min-width:74px;font-size:13px;">Brightness</span>
+        <input type="range" id="brightnessSlider" min="0" max="100" value="60" />
+        <span id="brightnessVal" style="min-width:38px;text-align:right;font-family:monospace;">60%</span>
+      </div>
+      <div class="row">
+        <span style="min-width:74px;font-size:13px;">Lid Logo</span>
+        <button id="btnLogoToggle">Lid Logo: Off</button>
+        <span style="flex:1"></span>
+        <span style="font-size:12px;color:var(--muted);">Refresh</span>
+        <select id="refreshMode">
+          <option value="smart">Smart (wake-repaint)</option>
+          <option value="always">Always keep awake</option>
+        </select>
+      </div>
+      <div class="row">
+        <label class="check">
+          <input type="checkbox" id="chkAutostart" />
+          Start lazy-blade with Windows
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="padding:10px 16px;">
+    <div class="pill-bar">
+      <span style="font-size:12px;color:var(--muted);margin-right:4px;">Quick Select:</span>
+      <button class="pill" data-group="all">All (78)</button>
+      <button class="pill" data-group="wasd">WASD</button>
+      <button class="pill" data-group="arrows">Arrows</button>
+      <button class="pill" data-group="fn">Function Row</button>
+      <button class="pill" data-group="numbers">Numbers</button>
+      <button class="pill" data-group="letters">Letters</button>
+      <button class="pill" data-group="modifiers">Modifiers</button>
+      <button class="pill" data-group="none">Clear Selection</button>
+    </div>
+  </div>
+
+  <div class="deck-wrap">
+    <div class="keyboard" id="keyboard">
+      <div class="marquee" id="marquee"></div>
+    </div>
+  </div>
+
+  <footer>
+    <div class="status-pill">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText">Loading hardware state...</span>
+    </div>
+    <div>Base color: <span id="baseColorBadge" style="font-family:monospace;">#000044</span> • Overrides: <span id="overrideCount">0</span></div>
+  </footer>
+</main>
+
+<script>
+const SWATCHES = [
+  "#00ffff", "#44d62c", "#0000ff", "#000044",
+  "#ff0000", "#ff6600", "#ffd000", "#ff00ff",
+  "#9933ff", "#ffffff", "#ffe6c4", "#000000"
+];
+
+const GROUPS = {
+  wasd: ["w","a","s","d"],
+  arrows: ["left","up","down","right"],
+  fn: ["esc","f1","f2","f3","f4","f5","f6","f7","f8","f9","f10","f11","f12","del","power"],
+  numbers: ["grave","1","2","3","4","5","6","7","8","9","0","minus","equal","backspace"],
+  letters: ["q","w","e","r","t","y","u","i","o","p","a","s","d","f","g","h","j","k","l","z","x","c","v","b","n","m"],
+  modifiers: ["tab","caps","lshift","rshift","lctrl","fn","win","lalt","ralt","rctrl","enter","backspace"]
+};
+
+let state = {
+  layout: null,
+  config: null,
+  autostart: false,
+  selected: new Set(),
+  paintMode: false,
+  painting: false,
+  brushColor: "#00ffff",
+  saveTimer: null
+};
+
+const el = id => document.getElementById(id);
+
+function activeProfile() {
+  if (!state.config) return null;
+  return state.config.profiles.find(p => p.id === state.config.activeProfileId) || state.config.profiles[0];
+}
+
+function setStatus(text, kind = "ok") {
+  el("statusText").textContent = text;
+  const dot = el("statusDot");
+  dot.className = "status-dot" + (kind === "warn" ? " warn" : kind === "err" ? " err" : "");
+}
+
+function normalizeHex(v) {
+  v = (v || "").trim().toLowerCase();
+  if (!v.startsWith("#")) v = "#" + v;
+  if (/^#[0-9a-f]{6}$/.test(v)) return v;
+  return null;
+}
+
+function keyColor(prof, keyId) {
+  return (prof.keys && prof.keys[keyId]) ? prof.keys[keyId] : prof.baseColor;
+}
+
+function rgbLuminance(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+
+function renderKeyboard() {
+  const kb = el("keyboard");
+  const marquee = el("marquee");
+  kb.innerHTML = "";
+  kb.appendChild(marquee);
+
+  const prof = activeProfile();
+  if (!state.layout || !prof) return;
+
+  const U = 62;
+  const GAP = 4;
+  const PAD = 14;
+  const ROW_H = 56;
+  const TOP_H = 44;
+
+  function rowTop(y) {
+    if (y === 0) return PAD;
+    if (y === 5.5) return PAD + TOP_H + GAP + 4 * (ROW_H + GAP) + (ROW_H / 2) + 2;
+    return PAD + TOP_H + GAP + (y - 1) * (ROW_H + GAP);
+  }
+
+  function keyHeight(h, y) {
+    if (y === 0) return TOP_H;
+    if (h === 0.5) return (ROW_H - 4) / 2;
+    return ROW_H;
+  }
+
+  for (const k of state.layout.keys) {
+    const div = document.createElement("div");
+    div.className = "key";
+    div.dataset.keyId = k.id;
+    div.textContent = k.label;
+    div.style.left = (PAD + k.x * U) + "px";
+    div.style.top = rowTop(k.y) + "px";
+    div.style.width = (k.w * U - GAP) + "px";
+    div.style.height = keyHeight(k.h, k.y) + "px";
+    div.title = `${k.label} (${k.id}) — row ${k.row}, col ${k.col}`;
+    applyKeyStyle(div, prof, k.id);
+
+    div.addEventListener("mousedown", (e) => {
+      e.stopPropagation();
+      if (state.paintMode) {
+        state.painting = true;
+        paintKey(k.id);
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.shiftKey) {
+        if (state.selected.has(k.id)) state.selected.delete(k.id);
+        else state.selected.add(k.id);
+      } else {
+        state.selected.clear();
+        state.selected.add(k.id);
+      }
+      updateSelectionUI();
+    });
+
+    div.addEventListener("mouseenter", () => {
+      if (state.paintMode && state.painting) {
+        paintKey(k.id);
+      }
+    });
+
+    kb.appendChild(div);
+  }
+
+  // Render non-backlit physical spacebar for visual accuracy
+  const sp = document.createElement("div");
+  sp.className = "key spacebar";
+  sp.textContent = "Space (no LED)";
+  sp.style.left = (PAD + 4.5 * U) + "px";
+  sp.style.top = rowTop(5) + "px";
+  sp.style.width = (5.5 * U - GAP) + "px";
+  sp.style.height = ROW_H + "px";
+  kb.appendChild(sp);
+
+  updateSelectionUI();
+}
+
+function applyKeyStyle(div, prof, keyId) {
+  const hex = keyColor(prof, keyId);
+  const isOverride = Boolean(prof.keys && prof.keys[keyId]);
+  const isOff = hex.toLowerCase() === "#000000";
+  div.classList.toggle("override", isOverride);
+  div.classList.toggle("selected", state.selected.has(keyId));
+  if (isOff) {
+    div.style.background = "#10141c";
+    div.style.color = "#4b5563";
+    div.style.borderColor = "#202736";
+    div.style.boxShadow = "none";
+  } else {
+    const lum = rgbLuminance(hex);
+    div.style.background = `linear-gradient(180deg, ${hex}33 0%, #141922 85%)`;
+    div.style.color = lum > 0.25 ? hex : "#d8e6ff";
+    div.style.borderColor = hex + "aa";
+    div.style.boxShadow = `inset 0 -3px 10px ${hex}44, 0 0 8px ${hex}22`;
+  }
+}
+
+function refreshKeyStyles() {
+  const prof = activeProfile();
+  if (!prof) return;
+  document.querySelectorAll(".key[data-key-id]").forEach(div => {
+    applyKeyStyle(div, prof, div.dataset.keyId);
+  });
+  el("baseColorBadge").textContent = prof.baseColor;
+  el("overrideCount").textContent = Object.keys(prof.keys || {}).length;
+}
+
+function updateSelectionUI() {
+  el("selCount").textContent = `${state.selected.size} key${state.selected.size === 1 ? "" : "s"} selected`;
+  refreshKeyStyles();
+  if (state.selected.size === 1) {
+    const [onlyId] = state.selected;
+    const hex = keyColor(activeProfile(), onlyId);
+    setBrushColor(hex, false);
+  }
+}
+
+function setBrushColor(hex, syncPicker = true) {
+  const norm = normalizeHex(hex);
+  if (!norm) return;
+  state.brushColor = norm;
+  if (syncPicker) el("colorPicker").value = norm;
+  el("hexInput").value = norm;
+}
+
+function paintKey(keyId) {
+  const prof = activeProfile();
+  if (!prof) return;
+  if (!prof.keys) prof.keys = {};
+  if (state.brushColor === prof.baseColor.toLowerCase()) {
+    delete prof.keys[keyId];
+  } else {
+    prof.keys[keyId] = state.brushColor;
+  }
+  refreshKeyStyles();
+  scheduleSave();
+}
+
+function scheduleSave() {
+  clearTimeout(state.saveTimer);
+  state.saveTimer = setTimeout(saveActiveProfile, 70);
+}
+
+async function saveActiveProfile() {
+  const prof = activeProfile();
+  if (!prof) return;
+  setStatus("Applying...", "ok");
+  try {
+    const res = await fetch("/api/profile", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(prof)
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "save failed");
+    state.config = data.config;
+    if (data.hwError) {
+      setStatus("Saved (HID error: " + data.hwError + ")", "err");
+    } else if (!data.backlightAwake) {
+      setStatus("Saved (keyboard asleep — will repaint on next keypress)", "warn");
+    } else {
+      setStatus("Saved & applied to Blade 14", "ok");
+    }
+  } catch (err) {
+    setStatus("Error: " + err.message, "err");
+  }
+}
+
+function renderControls() {
+  const prof = activeProfile();
+  if (!prof || !state.config) return;
+
+  const sel = el("profileSelect");
+  sel.innerHTML = "";
+  for (const p of state.config.profiles) {
+    const opt = document.createElement("option");
+    opt.value = p.id;
+    opt.textContent = p.name;
+    opt.selected = p.id === state.config.activeProfileId;
+    sel.appendChild(opt);
+  }
+
+  el("brightnessSlider").value = prof.brightness;
+  el("brightnessVal").textContent = prof.brightness + "%";
+
+  const btnLogo = el("btnLogoToggle");
+  btnLogo.textContent = prof.logoOn ? "Lid Logo: On" : "Lid Logo: Off";
+  btnLogo.classList.toggle("active-toggle", Boolean(prof.logoOn));
+
+  el("refreshMode").value = state.config.refreshMode || "smart";
+  el("chkAutostart").checked = Boolean(state.autostart);
+  el("btnDelete").disabled = state.config.profiles.length <= 1;
+}
+
+// Marquee drag selection on keyboard container
+function initMarquee() {
+  const kb = el("keyboard");
+  const box = el("marquee");
+  let dragging = false, startX = 0, startY = 0, additive = false;
+
+  kb.addEventListener("mousedown", (e) => {
+    if (state.paintMode) {
+      state.painting = true;
+      return;
+    }
+    const rect = kb.getBoundingClientRect();
+    dragging = true;
+    additive = e.ctrlKey || e.metaKey || e.shiftKey;
+    startX = e.clientX - rect.left;
+    startY = e.clientY - rect.top;
+    if (!additive) state.selected.clear();
+    box.style.display = "block";
+    box.style.left = startX + "px";
+    box.style.top = startY + "px";
+    box.style.width = "0px";
+    box.style.height = "0px";
+    updateSelectionUI();
+  });
+
+  window.addEventListener("mousemove", (e) => {
+    if (!dragging) return;
+    const rect = kb.getBoundingClientRect();
+    const curX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+    const curY = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+    const x1 = Math.min(startX, curX), y1 = Math.min(startY, curY);
+    const x2 = Math.max(startX, curX), y2 = Math.max(startY, curY);
+    box.style.left = x1 + "px";
+    box.style.top = y1 + "px";
+    box.style.width = (x2 - x1) + "px";
+    box.style.height = (y2 - y1) + "px";
+
+    if (!additive) state.selected.clear();
+    kb.querySelectorAll(".key[data-key-id]").forEach(kEl => {
+      const l = parseFloat(kEl.style.left);
+      const t = parseFloat(kEl.style.top);
+      const r = l + parseFloat(kEl.style.width);
+      const b = t + parseFloat(kEl.style.height);
+      if (l < x2 && r > x1 && t < y2 && b > y1) {
+        state.selected.add(kEl.dataset.keyId);
+      }
+    });
+    updateSelectionUI();
+  });
+
+  window.addEventListener("mouseup", () => {
+    state.painting = false;
+    if (!dragging) return;
+    dragging = false;
+    box.style.display = "none";
+  });
+}
+
+async function init() {
+  // Swatches
+  const swWrap = el("swatches");
+  for (const hex of SWATCHES) {
+    const b = document.createElement("button");
+    b.className = "swatch";
+    b.style.background = hex;
+    b.title = hex;
+    b.addEventListener("click", () => {
+      setBrushColor(hex);
+      if (state.selected.size > 0 && !state.paintMode) {
+        applyBrushToSelected();
+      }
+    });
+    swWrap.appendChild(b);
+  }
+
+  el("colorPicker").addEventListener("input", (e) => {
+    setBrushColor(e.target.value, false);
+    if (state.selected.size > 0 && !state.paintMode) {
+      applyBrushToSelected();
+    }
+  });
+
+  el("hexInput").addEventListener("change", (e) => {
+    const norm = normalizeHex(e.target.value);
+    if (norm) {
+      setBrushColor(norm);
+      if (state.selected.size > 0 && !state.paintMode) applyBrushToSelected();
+    } else {
+      e.target.value = state.brushColor;
+    }
+  });
+
+  function applyBrushToSelected() {
+    const prof = activeProfile();
+    if (!prof || state.selected.size === 0) return;
+    if (!prof.keys) prof.keys = {};
+    for (const id of state.selected) {
+      if (state.brushColor === prof.baseColor.toLowerCase()) delete prof.keys[id];
+      else prof.keys[id] = state.brushColor;
+    }
+    refreshKeyStyles();
+    scheduleSave();
+  }
+
+  el("btnApplySel").addEventListener("click", applyBrushToSelected);
+
+  el("btnSetBase").addEventListener("click", () => {
+    const prof = activeProfile();
+    if (!prof) return;
+    prof.baseColor = state.brushColor;
+    refreshKeyStyles();
+    scheduleSave();
+  });
+
+  el("btnClearSel").addEventListener("click", () => {
+    const prof = activeProfile();
+    if (!prof || !prof.keys) return;
+    const targets = state.selected.size > 0 ? state.selected : Object.keys(prof.keys);
+    for (const id of targets) delete prof.keys[id];
+    refreshKeyStyles();
+    scheduleSave();
+  });
+
+  el("btnPaintMode").addEventListener("click", () => {
+    state.paintMode = !state.paintMode;
+    const b = el("btnPaintMode");
+    b.textContent = state.paintMode ? "Paint Brush: ON" : "Paint Brush: Off";
+    b.classList.toggle("active-toggle", state.paintMode);
+    if (state.paintMode) {
+      state.selected.clear();
+      updateSelectionUI();
+    }
+  });
+
+  document.querySelectorAll(".pill[data-group]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const g = btn.dataset.group;
+      state.selected.clear();
+      if (g === "all" && state.layout) {
+        state.layout.keys.forEach(k => state.selected.add(k.id));
+      } else if (GROUPS[g]) {
+        GROUPS[g].forEach(id => state.selected.add(id));
+      }
+      updateSelectionUI();
+    });
+  });
+
+  el("brightnessSlider").addEventListener("input", (e) => {
+    const prof = activeProfile();
+    if (!prof) return;
+    prof.brightness = parseInt(e.target.value, 10);
+    el("brightnessVal").textContent = prof.brightness + "%";
+    scheduleSave();
+  });
+
+  el("btnLogoToggle").addEventListener("click", () => {
+    const prof = activeProfile();
+    if (!prof) return;
+    prof.logoOn = !prof.logoOn;
+    renderControls();
+    scheduleSave();
+  });
+
+  el("btnReapply").addEventListener("click", async () => {
+    setStatus("Re-applying...", "ok");
+    const res = await fetch("/api/apply", { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) setStatus("Error: " + (data.error || "failed"), "err");
+    else if (!data.backlightAwake) setStatus("Sent (backlight asleep — type a key to wake)", "warn");
+    else setStatus("Applied to Blade 14", "ok");
+  });
+
+  el("profileSelect").addEventListener("change", async (e) => {
+    const res = await fetch("/api/profile/select", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: e.target.value })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      state.config = data.config;
+      state.selected.clear();
+      renderControls();
+      renderKeyboard();
+      setStatus("Switched to " + activeProfile().name, "ok");
+    }
+  });
+
+  el("btnNew").addEventListener("click", async () => {
+    const name = prompt("New profile name:", "Custom");
+    if (!name) return;
+    const res = await fetch("/api/profile/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      state.config = data.config;
+      state.selected.clear();
+      renderControls();
+      renderKeyboard();
+      setStatus("Created " + name, "ok");
+    }
+  });
+
+  el("btnDup").addEventListener("click", async () => {
+    const prof = activeProfile();
+    if (!prof) return;
+    const name = prompt("Duplicate profile name:", prof.name + " Copy");
+    if (!name) return;
+    const res = await fetch("/api/profile/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, duplicateId: prof.id })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      state.config = data.config;
+      state.selected.clear();
+      renderControls();
+      renderKeyboard();
+      setStatus("Duplicated to " + name, "ok");
+    }
+  });
+
+  el("btnRename").addEventListener("click", () => {
+    const prof = activeProfile();
+    if (!prof) return;
+    const name = prompt("Rename profile:", prof.name);
+    if (!name || !name.trim()) return;
+    prof.name = name.trim();
+    renderControls();
+    saveActiveProfile();
+  });
+
+  el("btnDelete").addEventListener("click", async () => {
+    const prof = activeProfile();
+    if (!prof || state.config.profiles.length <= 1) return;
+    if (!confirm(`Delete profile "${prof.name}"?`)) return;
+    const res = await fetch("/api/profile/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: prof.id })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      state.config = data.config;
+      state.selected.clear();
+      renderControls();
+      renderKeyboard();
+      setStatus("Deleted profile", "ok");
+    }
+  });
+
+  el("refreshMode").addEventListener("change", async (e) => {
+    const res = await fetch("/api/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refreshMode: e.target.value })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      state.config = data.config;
+      setStatus("Refresh mode: " + e.target.value, "ok");
+    }
+  });
+
+  el("chkAutostart").addEventListener("change", async (e) => {
+    const res = await fetch("/api/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ autostart: e.target.checked })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      state.autostart = data.autostart;
+      setStatus(data.autostart ? "Autostart enabled" : "Autostart disabled", "ok");
+    } else {
+      setStatus("Autostart error: " + (data.error || "failed"), "err");
+      e.target.checked = state.autostart;
+    }
+  });
+
+  initMarquee();
+
+  // Fetch initial state
+  try {
+    const res = await fetch("/api/state");
+    const data = await res.json();
+    state.layout = data.layout;
+    state.config = data.config;
+    state.autostart = data.autostart;
+    renderControls();
+    renderKeyboard();
+    if (data.hwError) {
+      setStatus("Hardware not detected: " + data.hwError, "err");
+    } else if (data.hardware && !data.hardware.backlightAwake) {
+      setStatus("Connected to Blade 14 (backlight asleep — tap a key to wake)", "warn");
+    } else {
+      setStatus("Connected to Razer Blade 14 (VID_1532&PID_0270)", "ok");
+    }
+  } catch (err) {
+    setStatus("Failed to load state: " + err.message, "err");
+  }
+}
+
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+package hid
+
+import (
+	"lazy-blade/internal/keymap"
+)
+
+const (
+	ReportSize = 91 // 1-byte HID Report ID (0x00) + 90-byte Razer command frame
+	FrameSize  = 90
+
+	StatusNew         = 0x00
+	StatusBusy        = 0x01
+	StatusSuccess     = 0x02
+	StatusFail        = 0x03
+	StatusTimeout     = 0x04
+	StatusUnsupported = 0x05
+
+	StorageNoStore = 0x00
+	StorageVar     = 0x01
+
+	LEDLogo      = 0x04
+	LEDBacklight = 0x05
+
+	LogoEffectStatic    = 0x00
+	LogoEffectBreathing = 0x02
+
+	MatrixEffectCustomFrame = 0x05
+)
+
+// CalcCRC computes the Razer 90-byte XOR checksum over bytes 2..87 inclusive.
+func CalcCRC(frame *[FrameSize]byte) byte {
+	var crc byte
+	for i := 2; i <= 87; i++ {
+		crc ^= frame[i]
+	}
+	return crc
+}
+
+// BuildReport constructs a 91-byte Windows HID feature report (Report ID 0x00 + 90-byte frame).
+func BuildReport(txID, dataSize, cmdClass, cmdID byte, args []byte) [ReportSize]byte {
+	var report [ReportSize]byte
+	report[0] = 0x00 // HID Report ID
+
+	var frame [FrameSize]byte
+	frame[0] = StatusNew
+	frame[1] = txID & 0x1F
+	frame[2] = 0x00
+	frame[3] = 0x00
+	frame[4] = 0x00
+	frame[5] = dataSize
+	frame[6] = cmdClass
+	frame[7] = cmdID
+	for i := 0; i < len(args) && i < 80; i++ {
+		frame[8+i] = args[i]
+	}
+	frame[88] = CalcCRC(&frame)
+	frame[89] = 0x00
+
+	copy(report[1:], frame[:])
+	return report
+}
+
+func ReportSetCustomFrameMode(txID byte) [ReportSize]byte {
+	return BuildReport(txID, 0x02, 0x03, 0x0A, []byte{MatrixEffectCustomFrame, 0x00})
+}
+
+func ReportSetRow(txID byte, row uint8, colors [keymap.Cols]keymap.RGB) [ReportSize]byte {
+	var args [52]byte
+	args[0] = 0xFF
+	args[1] = row
+	args[2] = 0x00
+	args[3] = keymap.Cols - 1
+	for col := 0; col < keymap.Cols; col++ {
+		args[4+col*3+0] = colors[col].R
+		args[4+col*3+1] = colors[col].G
+		args[4+col*3+2] = colors[col].B
+	}
+	return BuildReport(txID, 0x34, 0x03, 0x0B, args[:])
+}
+
+func ReportSetBrightness(txID, level byte) [ReportSize]byte {
+	return BuildReport(txID, 0x03, 0x03, 0x03, []byte{StorageVar, LEDBacklight, level})
+}
+
+func ReportGetBrightness(txID byte) [ReportSize]byte {
+	return BuildReport(txID, 0x03, 0x03, 0x83, []byte{StorageVar, LEDBacklight, 0x00})
+}
+
+func ReportSetLogoEffect(txID, effect byte) [ReportSize]byte {
+	return BuildReport(txID, 0x03, 0x03, 0x02, []byte{StorageNoStore, LEDLogo, effect})
+}
+
+func ReportSetLogoState(txID byte, on bool) [ReportSize]byte {
+	state := byte(0x00)
+	if on {
+		state = 0x01
+	}
+	return BuildReport(txID, 0x03, 0x03, 0x00, []byte{StorageNoStore, LEDLogo, state})
+}
+
+func ReportGetLogoState(txID byte) [ReportSize]byte {
+	return BuildReport(txID, 0x03, 0x03, 0x80, []byte{StorageNoStore, LEDLogo, 0x00})
+}
+
+func ReportGetLogoEffect(txID byte) [ReportSize]byte {
+	return BuildReport(txID, 0x03, 0x03, 0x82, []byte{StorageNoStore, LEDLogo, 0x00})
+}
+
+func ReportGetDeviceMode(txID byte) [ReportSize]byte {
+	return BuildReport(txID, 0x02, 0x00, 0x84, []byte{0x00, 0x00})
+}
+
+func PercentToLevel(pct int) uint8 {
+	if pct <= 0 {
+		return 0
+	}
+	if pct >= 100 {
+		return 255
+	}
+	return uint8((pct*255 + 50) / 100)
+}
+
+func LevelToPercent(level uint8) int {
+	return (int(level)*100 + 127) / 255
+}

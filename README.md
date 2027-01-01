@@ -1,37 +1,54 @@
 # lazy-blade
 
-A lightweight, open replacement utility for controlling the keyboard backlighting on a **Razer Blade 14 (RZ09-0370)** without installing or running Razer Synapse or its background services.
+A lightweight, pure-Go replacement utility for controlling per-key RGB keyboard lighting, brightness, and lid logo lighting on a **Razer Blade 14 (2021, RZ09-0370)**—with **zero Razer Synapse, zero Razer services, zero custom drivers, zero Zadig/WinUSB, zero CGO, and zero Admin rights**.
 
-## Goals & Scope
+## Features
 
-- **Per-key RGB control:** Assign arbitrary colors to individual keys (custom color maps / layouts)
-- **Lid logo control:** Control the green Razer lid logo (e.g., off / static / breathing, depending on hardware support)
-- **Brightness control:** Adjust keyboard backlight brightness
-- **No bloat:** Standalone lightweight utility using native Windows HID APIs—no Razer Synapse, Chroma SDK, or background services (fancy animated effects are out of scope)
+- **Driver-free Windows HID control:** Talks directly to `VID_1532&PID_0270&MI_02` via native `setupapi.dll` + `hid.dll` using `dwDesiredAccess = 0`.
+- **Visual Blade 14 keyboard editor (`//go:embed`):** Accurate 78-key layout with click, Ctrl/Shift-click, marquee drag-select, paint-brush drag mode, quick-select groups (WASD, Arrows, Function row, etc.), color swatches, brightness slider, lid logo toggle, and live hardware preview.
+- **Smart wake/idle repaint watcher:** Detects return from hardware backlight idle (`GetLastInputInfo`) and sleep/resume (`WM_POWERBROADCAST`) to immediately repaint your custom layout and lid logo state (eliminating the firmware's rainbow fallback), with an optional *"Always keep awake"* mode.
+- **Minimal Windows system tray + CLI:** Switch profiles, toggle lid logo, open the editor in a clean chromeless Edge/Chrome `--app` window (0 MB GUI overhead when closed), and toggle Windows autostart (`HKCU\...\Run`).
 
-## Target Hardware
+## Build
 
-- **Laptop:** Razer Blade 14 (`RZ09-0370`, SKU `RZ09-0370BEA3`)
-- **USB Controller:** `VID_1532&PID_0270` (`Razer Blade`, USB Composite Device)
-- **Control Channel Candidate:** `MI_02` (`FeatureReportByteLength = 91` bytes, i.e., 1-byte Report ID + 90-byte feature report)
+Requires only Go 1.22+ (zero external dependencies, zero CGO):
+
+```powershell
+.\build.ps1
+```
+
+Produces:
+- `dist\lazy-blade.exe` — Windowless Windows tray + visual editor binary (for daily use & autostart)
+- `dist\lazy-blade-cli.exe` — Console CLI binary (for terminal usage & scripting)
+
+## Usage
+
+```powershell
+# Launch system tray daemon + smart wake watcher (or double-click dist\lazy-blade.exe)
+.\dist\lazy-blade.exe
+
+# Launch tray and immediately open the visual keyboard editor
+.\dist\lazy-blade.exe ui
+
+# CLI commands (use lazy-blade-cli.exe for terminal output)
+.\dist\lazy-blade-cli.exe status
+.\dist\lazy-blade-cli.exe profiles
+.\dist\lazy-blade-cli.exe apply "Default (WASD)"
+.\dist\lazy-blade-cli.exe brightness 70
+.\dist\lazy-blade-cli.exe logo off
+.\dist\lazy-blade-cli.exe autostart on
+```
+
+Profiles and settings are stored in `%APPDATA%\lazy-blade\config.json`.
 
 ## Repository Structure
 
-- `docs/01-hardware-inventory.md` — System, USB topology, HID capabilities, driver stack, and Razer service inventory
-- `docs/02-capture-plan.md` — Controlled Wireshark + USBPcap capture matrix and instructions
-- `docs/03-protocol.md` — Decoded & verified USB/HID protocol specification
-- `docs/keymap-rz09-0370.json` — Verified 78-key physical `(row, col)` matrix and visual keycap geometry
-- `docs/04-spec.md` — *(Next)* Replacement utility specification
-- `scripts/inspect-hid.ps1` — Read-only Windows HID capability dumper for `VID_1532`
-- `scripts/inspect-system.ps1` — Read-only Windows USB topology & Razer stack inventory script
-- `scripts/test-hid-access.ps1` — Read-only driver-free `MI_02` HID probe
-- `scripts/test-control.ps1` — Standalone HID write test (per-key RGB, brightness, lid logo, keymap probe)
-- `captures/` — Local directory for raw `.pcapng` captures (gitignored for privacy/size)
-
-## Project Status
-
-- [x] Initial hardware & HID interface discovery (`VID_1532&PID_0270`)
-- [x] Capture plan authored & Wireshark + USBPcap captures collected
-- [x] Protocol decoded (`docs/03-protocol.md`) & driver-free Windows HID access verified
-- [x] Standalone per-key RGB, brightness, lid logo, idle behavior, and exact 78-key keymap verified (`docs/keymap-rz09-0370.json`)
-- [ ] Replacement utility specification (`docs/04-spec.md`) & implementation
+- `cmd/lazy-blade/` — CLI & tray daemon entrypoint
+- `internal/hid/` — Pure-Go Win32 HID transport & verified 90-byte Razer protocol
+- `internal/keymap/` — Embedded 78-key `RZ09-0370` matrix & keycap geometry
+- `internal/config/` — JSON profiles, atomic persistence, and `HKCU\...\Run` autostart
+- `internal/watcher/` — Smart idle/wake repaint watcher
+- `internal/tray/` — Pure-Go Win32 `Shell_NotifyIconW` system tray & `WM_POWERBROADCAST`
+- `internal/webui/` — Embedded HTML/CSS/JS visual Blade 14 keyboard editor & `127.0.0.1` API
+- `docs/` — Hardware inventory, USB capture plan, decoded protocol spec, 78-key map, and app spec
+- `scripts/` — Read-only HID/system inspection, capture parser, and protocol test scripts
